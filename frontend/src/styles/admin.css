@@ -110,3 +110,22 @@ fieldset.adm-card legend { font: 600 18px var(--serif); padding: 0 6px; }
   .adm-table td { border: 0; padding: 4px 14px; }
   .adm-table td[data-label]::before { content: attr(data-label) ': '; color: var(--a-muted); font-size: 12px; }
 }
+
+/* ===== Multi-tenant: shell, tab undangan, landing ===== */
+.adm-tenant { display: block; opacity: 0.7; padding: 0 8px; margin-top: 2px; font-size: 12px; }
+.adm-inv-head { display: grid; gap: 6px; margin-bottom: 10px; }
+.adm-inv-head .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.adm-inv-head a { color: var(--a-brand); }
+.adm-subnav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--a-line); margin-bottom: 18px; }
+.adm-subnav a { padding: 9px 14px; text-decoration: none; color: var(--a-muted); white-space: nowrap; border-bottom: 2px solid transparent; }
+.adm-subnav a.active { color: var(--a-brand); border-bottom-color: var(--a-brand); font-weight: 500; }
+.adm-check { display: flex; gap: 10px; align-items: flex-start; }
+.adm-check input { margin-top: 4px; accent-color: var(--a-brand); }
+.adm-card h2 .badge { vertical-align: middle; margin-left: 6px; }
+
+.landing { display: grid; place-items: center; text-align: center; padding: 24px; }
+.landing main { max-width: 620px; display: grid; gap: 18px; justify-items: center; }
+.landing .eyebrow { font: 500 12px var(--sans); letter-spacing: 0.28em; text-transform: uppercase; color: var(--a-muted); }
+.landing h1.script { font-family: var(--script); font-weight: 400; font-size: clamp(44px, 9vw, 72px); color: var(--a-brand); line-height: 1.1; }
+.landing .lead { color: var(--a-muted); font: 400 19px/1.6 var(--serif); margin: 0; }
+.landing-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }

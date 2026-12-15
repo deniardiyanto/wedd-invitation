@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { admin, assetUrl } from '../../lib/api.js';
 import { resizeImage } from '../../lib/image.js';
+import { useInvBase } from '../../lib/invitationCtx.js';
 
 export function Loading({ text = 'Memuat…' }) {
   return <p className="adm-muted" aria-busy="true">{text}</p>;
@@ -64,6 +65,7 @@ export function Field({ label, error, hint, children }) {
 
 /** Input gambar: tempel URL atau unggah file (di-resize dulu di browser). */
 export function ImageField({ label, value, onChange, error }) {
+  const base = useInvBase();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const pick = async (e) => {
@@ -73,7 +75,7 @@ export function ImageField({ label, value, onChange, error }) {
     setBusy(true); setErr('');
     try {
       const small = await resizeImage(file);
-      const r = await admin.upload('/api/admin/uploads/image', small);
+      const r = await admin.upload(`${base}/uploads/image`, small);
       onChange(r.url);
     } catch (ex) { setErr(ex.message); } finally { setBusy(false); }
   };
@@ -112,3 +114,18 @@ export function Pager({ page, pageSize, total, onPage }) {
 
 export const fmtDateTime = (iso) =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+
+const STATUS = {
+  Draft: ['Draft', ''],
+  Published: ['Terbit', 'ok'],
+  Disabled: ['Nonaktif', 'no'],
+  Archived: ['Diarsipkan', ''],
+  Active: ['Aktif', 'ok'],
+  Suspended: ['Ditangguhkan', 'no'],
+};
+
+/** Label status undangan / tenant. */
+export function StatusBadge({ status }) {
+  const [label, kind] = STATUS[status] || [status, ''];
+  return <span className={`badge ${kind}`}>{label}</span>;
+}

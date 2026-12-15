@@ -1,24 +1,101 @@
 namespace WeddingApi.Models;
 
-public enum WishStatus
+public enum WishStatus { Pending = 0, Approved = 1, Hidden = 2 }
+public enum TenantStatus { Active = 0, Suspended = 1 }
+public enum InvitationStatus { Draft = 0, Published = 1, Disabled = 2, Archived = 3 }
+
+public static class Roles
 {
-    Pending = 0,
-    Approved = 1,
-    Hidden = 2
+    public const string SuperAdmin = "SuperAdmin";
+    public const string CustomerAdmin = "CustomerAdmin";
 }
 
-public class AdminUser
+public static class MembershipRoles
+{
+    public const string Owner = "Owner";
+}
+
+/// <summary>Data milik satu customer (tenant). Dipaksa oleh query filter dan guard SaveChanges di AppDbContext.</summary>
+public interface ITenantOwned
+{
+    int TenantId { get; set; }
+}
+
+/// <summary>Data yang berada di dalam satu undangan (selalu juga milik satu tenant).</summary>
+public interface IInvitationOwned : ITenantOwned
+{
+    int InvitationId { get; set; }
+}
+
+// ---------- Platform ----------
+
+public class Tenant
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public TenantStatus Status { get; set; } = TenantStatus.Active;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class AppUser
 {
     public int Id { get; set; }
     public string Email { get; set; } = "";
     public string PasswordHash { get; set; } = "";
+    /// <summary>Pengelola platform. Tidak terhubung ke tenant mana pun.</summary>
+    public bool IsSuperAdmin { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastLoginAt { get; set; }
+}
+
+public class Membership
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public AppUser? User { get; set; }
+    public int TenantId { get; set; }
+    public Tenant? Tenant { get; set; }
+    public string Role { get; set; } = MembershipRoles.Owner;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Satu baris saja (Id = 1): seluruh teks dan media utama undangan.</summary>
-public class WeddingSettings
+public class AuditLog
 {
-    public int Id { get; set; } = 1;
+    public long Id { get; set; }
+    public int? TenantId { get; set; }
+    public int? UserId { get; set; }
+    public string Action { get; set; } = "";
+    public string? EntityType { get; set; }
+    public string? EntityId { get; set; }
+    public string? Detail { get; set; }
+    public string? Ip { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Milik tenant ----------
+
+public class Invitation : ITenantOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public Tenant? Tenant { get; set; }
+    /// <summary>Alamat publik: /i/{Slug}. Unik di seluruh platform.</summary>
+    public string Slug { get; set; } = "";
+    public string Title { get; set; } = "";
+    public InvitationStatus Status { get; set; } = InvitationStatus.Draft;
+    /// <summary>Ucapan baru langsung tampil (true) atau menunggu persetujuan (false).</summary>
+    public bool AutoApproveWishes { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? PublishedAt { get; set; }
+}
+
+/// <summary>Satu baris per undangan: seluruh teks dan media utama.</summary>
+public class WeddingSettings : IInvitationOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
 
     public string BrideName { get; set; } = "";
     public string BrideFullName { get; set; } = "";
@@ -55,9 +132,11 @@ public class WeddingSettings
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class WeddingEvent
+public class WeddingEvent : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public string Title { get; set; } = "";
     public DateOnly EventDate { get; set; }
     public TimeOnly StartTime { get; set; }
@@ -68,18 +147,22 @@ public class WeddingEvent
     public int SortOrder { get; set; }
 }
 
-public class StoryItem
+public class StoryItem : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public string Title { get; set; } = "";
     public string DateLabel { get; set; } = "";
     public string Body { get; set; } = "";
     public int SortOrder { get; set; }
 }
 
-public class Photo
+public class Photo : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public string Url { get; set; } = "";
     /// <summary>Kunci objek di storage; dipakai saat menghapus file.</summary>
     public string StorageKey { get; set; } = "";
@@ -88,20 +171,24 @@ public class Photo
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class GiftAccount
+public class GiftAccount : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public string Bank { get; set; } = "";
     public string AccountNumber { get; set; } = "";
     public string AccountHolder { get; set; } = "";
     public int SortOrder { get; set; }
 }
 
-public class Guest
+public class Guest : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public string Name { get; set; } = "";
-    /// <summary>Token acak untuk tautan personal (?g=slug). Tidak bisa ditebak.</summary>
+    /// <summary>Token acak untuk tautan personal (?g=). Unik per undangan, tidak bisa ditebak.</summary>
     public string Slug { get; set; } = "";
     public string? Phone { get; set; }
     public string? Group { get; set; }
@@ -111,9 +198,11 @@ public class Guest
     public Rsvp? Rsvp { get; set; }
 }
 
-public class Rsvp
+public class Rsvp : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public int? GuestId { get; set; }
     public Guest? Guest { get; set; }
     public string Name { get; set; } = "";
@@ -123,9 +212,11 @@ public class Rsvp
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class Wish
+public class Wish : IInvitationOwned
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
     public int? GuestId { get; set; }
     public Guest? Guest { get; set; }
     public string Name { get; set; } = "";

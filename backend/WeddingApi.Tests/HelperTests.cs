@@ -111,3 +111,53 @@ public class ConnectionStringHelperTests
         Assert.Equal(raw, ConnectionStringHelper.Normalize(raw));
     }
 }
+
+public class InvitationSlugTests
+{
+    [Theory]
+    [InlineData("laras-bima", true)]
+    [InlineData("abc", true)]
+    [InlineData("ab", false)]                // terlalu pendek
+    [InlineData("Laras-Bima", false)]        // huruf besar (harus dinormalkan dulu)
+    [InlineData("-laras", false)]
+    [InlineData("laras--bima", false)]
+    [InlineData("laras_bima", false)]
+    [InlineData("admin", false)]             // dicadangkan sistem
+    [InlineData("api", false)]
+    [InlineData("platform", false)]
+    public void Validate(string slug, bool valid) =>
+        Assert.Equal(valid, InvitationSlug.Validate(slug) is null);
+
+    [Fact]
+    public void Validate_RejectsTooLong() =>
+        Assert.NotNull(InvitationSlug.Validate(new string('a', 51)));
+
+    [Fact]
+    public void Normalize_LowercasesAndTrims() =>
+        Assert.Equal("laras-bima", InvitationSlug.Normalize("  Laras-Bima "));
+
+    [Theory]
+    [InlineData("Laras & Bima 2027", "laras-bima-2027")]
+    [InlineData("  Pernikahan   Ayu  ", "pernikahan-ayu")]
+    [InlineData("Café Résumé", "cafe-resume")]
+    public void FromTitle_MakesValidSlug(string title, string expected)
+    {
+        var slug = InvitationSlug.FromTitle(title);
+        Assert.Equal(expected, slug);
+        Assert.Null(InvitationSlug.Validate(slug));
+    }
+
+    [Fact]
+    public void FromTitle_FallsBackWhenNothingUsable()
+    {
+        var slug = InvitationSlug.FromTitle("!!!");
+        Assert.Null(InvitationSlug.Validate(slug));
+    }
+
+    [Fact]
+    public void WithSuffix_StaysValidAndWithinLimit()
+    {
+        var slug = InvitationSlug.WithSuffix(new string('a', 50));
+        Assert.Null(InvitationSlug.Validate(slug));
+    }
+}

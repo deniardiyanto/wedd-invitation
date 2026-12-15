@@ -78,19 +78,20 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 let sampleWishList = [...sampleWishes];
 
 export const publicApi = {
-  async invitation(token, signal) {
+  async invitation(slug, token, signal) {
     if (USE_SAMPLE) { await delay(250); return sampleInvitation; }
-    return request(`/api/public/invitation${token ? `?g=${encodeURIComponent(token)}` : ''}`, { signal });
+    const q = token ? `?g=${encodeURIComponent(token)}` : '';
+    return request(`/api/public/i/${encodeURIComponent(slug)}${q}`, { signal });
   },
-  async wishes(page = 1, pageSize = 10, signal) {
+  async wishes(slug, page = 1, pageSize = 10, signal) {
     if (USE_SAMPLE) {
       await delay(150);
       const items = sampleWishList.slice((page - 1) * pageSize, page * pageSize);
       return { items, total: sampleWishList.length, page, pageSize };
     }
-    return request(`/api/public/wishes?page=${page}&pageSize=${pageSize}`, { signal });
+    return request(`/api/public/i/${encodeURIComponent(slug)}/wishes?page=${page}&pageSize=${pageSize}`, { signal });
   },
-  async rsvp(payload) {
+  async rsvp(slug, payload) {
     if (USE_SAMPLE) {
       await delay(500);
       if (payload.message) {
@@ -98,14 +99,16 @@ export const publicApi = {
       }
       return { ok: true, wishStatus: payload.message ? 'Approved' : null };
     }
-    return request('/api/public/rsvp', { method: 'POST', body: payload });
+    return request(`/api/public/i/${encodeURIComponent(slug)}/rsvp`, { method: 'POST', body: payload });
   },
 };
 
-// ---------- Admin ----------
+// ---------- Autentikasi & area login (customer / platform) ----------
 
 export const authApi = {
   login: (email, password) => request('/api/auth/login', { method: 'POST', body: { email, password } }),
+  register: (tenantName, email, password) =>
+    request('/api/auth/register', { method: 'POST', body: { tenantName, email, password } }),
   me: () => request('/api/auth/me', { auth: true }),
   changePassword: (currentPassword, newPassword) =>
     request('/api/auth/change-password', { method: 'POST', auth: true, body: { currentPassword, newPassword } }),

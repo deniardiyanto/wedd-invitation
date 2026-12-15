@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { assetUrl, publicApi } from '../lib/api.js';
 import { sanitizeGuestName } from '../lib/format.js';
 import { useAsync, useMusic, useReveal } from '../hooks/hooks.js';
@@ -17,13 +17,14 @@ const NAV = [
 ];
 
 export default function InvitationPage() {
+  const { slug } = useParams();
   const [params] = useSearchParams();
-  // ?g=<token> : tautan personal dari CMS (nama diambil dari server, tak bisa dipalsukan).
+  // /i/:slug adalah alamat undangan. ?g=<token> : tautan personal dari CMS (nama diambil dari server, tak bisa dipalsukan).
   // ?to=Nama+Tamu : nama bebas untuk tautan umum (disanitasi; React meng-escape saat render).
   const token = (params.get('g') || '').trim();
   const toName = useMemo(() => sanitizeGuestName(params.get('to')), [params]);
 
-  const { data, error, loading, reload } = useAsync((signal) => publicApi.invitation(token, signal), [token]);
+  const { data, error, loading, reload } = useAsync((signal) => publicApi.invitation(slug, token, signal), [slug, token]);
   const [opened, setOpened] = useState(false);
   const music = useMusic(assetUrl(data?.settings?.musicUrl));
   useReveal(opened, data);
@@ -72,7 +73,7 @@ export default function InvitationPage() {
         <Events settings={settings} events={events} />
         <Gallery photos={photos} />
         <Gift settings={settings} gifts={gifts} />
-        <RsvpSection guest={guest} guestName={guestName} token={token} />
+        <RsvpSection slug={slug} guest={guest} guestName={guestName} token={token} />
         <Closing settings={settings} />
 
         <footer className="foot">

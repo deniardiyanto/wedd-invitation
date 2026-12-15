@@ -3,9 +3,17 @@ using WeddingApi.Models;
 
 namespace WeddingApi.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, TenantScope scope) : DbContext(options)
 {
-    public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    // Dibaca oleh query filter (dievaluasi per query, bukan saat model dibuat).
+    public TenantScope Scope { get; } = scope;
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<WeddingSettings> Settings => Set<WeddingSettings>();
     public DbSet<WeddingEvent> Events => Set<WeddingEvent>();
     public DbSet<StoryItem> Story => Set<StoryItem>();
@@ -17,20 +25,65 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<AdminUser>(e =>
+        // ---------- Platform ----------
+        b.Entity<Tenant>(e =>
         {
-            e.ToTable("admin_users");
+            e.ToTable("tenants");
+            e.Property(x => x.Name).HasMaxLength(120);
+        });
+
+        b.Entity<AppUser>(e =>
+        {
+            e.ToTable("users");
             e.Property(x => x.Email).HasMaxLength(200);
             e.Property(x => x.PasswordHash).HasMaxLength(100);
             e.HasIndex(x => x.Email).IsUnique();
         });
 
+        b.Entity<Membership>(e =>
+        {
+            e.ToTable("memberships");
+            e.Property(x => x.Role).HasMaxLength(20);
+            e.HasIndex(x => new { x.UserId, x.TenantId }).IsUnique();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<AuditLog>(e =>
+        {
+            e.ToTable("audit_logs");
+            e.Property(x => x.Action).HasMaxLength(60);
+            e.Property(x => x.EntityType).HasMaxLength(40);
+            e.Property(x => x.EntityId).HasMaxLength(40);
+            e.Property(x => x.Detail).HasMaxLength(500);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
+        // ---------- Undangan ----------
+        b.Entity<Invitation>(e =>
+        {
+            e.ToTable("invitations");
+            e.Property(x => x.Slug).HasMaxLength(50);
+            e.Property(x => x.Title).HasMaxLength(120);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.Status });
+            // Kunci alternatif (Id, TenantId): target FK komposit dari semua tabel anak,
+            // sehingga di level database sebuah baris anak TIDAK BISA menunjuk undangan milik tenant lain.
+            e.HasAlternateKey(x => new { x.Id, x.TenantId });
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+        TenantFilter<Invitation>(b);
+
         b.Entity<WeddingSettings>(e =>
         {
             e.ToTable("wedding_settings");
-            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.TimeZoneLabel).HasMaxLength(10);
+            e.HasIndex(x => x.InvitationId).IsUnique();
         });
+        InvitationChild<WeddingSettings>(b);
 
         b.Entity<WeddingEvent>(e =>
         {
@@ -39,8 +92,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.VenueName).HasMaxLength(150);
             e.Property(x => x.Address).HasMaxLength(400);
             e.Property(x => x.MapUrl).HasMaxLength(500);
-            e.HasIndex(x => new { x.SortOrder, x.EventDate });
+            e.HasIndex(x => new { x.InvitationId, x.SortOrder });
         });
+        InvitationChild<WeddingEvent>(b);
 
         b.Entity<StoryItem>(e =>
         {
@@ -48,7 +102,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Title).HasMaxLength(100);
             e.Property(x => x.DateLabel).HasMaxLength(60);
             e.Property(x => x.Body).HasMaxLength(1200);
+            e.HasIndex(x => new { x.InvitationId, x.SortOrder });
         });
+        InvitationChild<StoryItem>(b);
 
         b.Entity<Photo>(e =>
         {
@@ -56,8 +112,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Url).HasMaxLength(600);
             e.Property(x => x.StorageKey).HasMaxLength(300);
             e.Property(x => x.Caption).HasMaxLength(200);
-            e.HasIndex(x => x.SortOrder);
+            e.HasIndex(x => new { x.InvitationId, x.SortOrder });
         });
+        InvitationChild<Photo>(b);
 
         b.Entity<GiftAccount>(e =>
         {
@@ -65,7 +122,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Bank).HasMaxLength(60);
             e.Property(x => x.AccountNumber).HasMaxLength(40);
             e.Property(x => x.AccountHolder).HasMaxLength(100);
+            e.HasIndex(x => new { x.InvitationId, x.SortOrder });
         });
+        InvitationChild<GiftAccount>(b);
 
         b.Entity<Guest>(e =>
         {
@@ -74,18 +133,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Slug).HasMaxLength(32);
             e.Property(x => x.Phone).HasMaxLength(30);
             e.Property(x => x.Group).HasMaxLength(60);
-            e.HasIndex(x => x.Slug).IsUnique();
-            e.HasIndex(x => x.Name);
+            e.HasIndex(x => new { x.InvitationId, x.Slug }).IsUnique();
+            e.HasIndex(x => new { x.InvitationId, x.Name });
             e.HasOne(x => x.Rsvp).WithOne(r => r.Guest).HasForeignKey<Rsvp>(r => r.GuestId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        InvitationChild<Guest>(b);
 
         b.Entity<Rsvp>(e =>
         {
             e.ToTable("rsvps");
             e.Property(x => x.Name).HasMaxLength(100);
-            e.HasIndex(x => x.GuestId).IsUnique(); // NULL boleh berulang di PostgreSQL
+            e.HasIndex(x => x.GuestId).IsUnique(); // NULL boleh berulang
+            e.HasIndex(x => new { x.InvitationId, x.UpdatedAt });
         });
+        InvitationChild<Rsvp>(b);
 
         b.Entity<Wish>(e =>
         {
@@ -93,9 +155,66 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.Message).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
-            e.HasIndex(x => new { x.Status, x.CreatedAt });
-            e.HasOne(x => x.Guest).WithMany().HasForeignKey(x => x.GuestId)
-                .OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.InvitationId, x.Status, x.CreatedAt });
+            e.HasOne(x => x.Guest).WithMany().HasForeignKey(x => x.GuestId).OnDelete(DeleteBehavior.SetNull);
         });
+        InvitationChild<Wish>(b);
+    }
+
+    /// <summary>Hanya baris milik tenant aktif yang terlihat; Bypass membuka semuanya (publik/platform/seed).</summary>
+    private void TenantFilter<T>(ModelBuilder b) where T : class, ITenantOwned =>
+        b.Entity<T>().HasQueryFilter(e => Scope.Bypass || e.TenantId == Scope.TenantId);
+
+    /// <summary>Anak dari undangan: filter tenant + FK komposit (InvitationId, TenantId) ke undangan.</summary>
+    private void InvitationChild<T>(ModelBuilder b) where T : class, IInvitationOwned
+    {
+        TenantFilter<T>(b);
+        b.Entity<T>()
+            .HasOne<Invitation>().WithMany()
+            .HasForeignKey("InvitationId", "TenantId")
+            .HasPrincipalKey("Id", "TenantId")
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    // ---------- Pertahanan berlapis di sisi tulis ----------
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnforceTenantBoundaries();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        EnforceTenantBoundaries();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Menolak penulisan lintas tenant walau ada bug di controller:
+    /// baris baru otomatis memakai tenant aktif, TenantId tidak boleh diubah, dan baris tenant lain tidak boleh disimpan.
+    /// </summary>
+    private void EnforceTenantBoundaries()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+
+            if (entry.State == EntityState.Added && entry.Entity.TenantId == 0 && Scope.TenantId is int current)
+                entry.Entity.TenantId = current;
+
+            if (entry.State == EntityState.Modified)
+            {
+                var prop = entry.Property(nameof(ITenantOwned.TenantId));
+                if (prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue))
+                    throw new TenantViolationException("TenantId tidak boleh diubah.");
+            }
+
+            if (Scope.Bypass) continue;
+
+            if (Scope.TenantId is not int scoped || entry.Entity.TenantId != scoped)
+                throw new TenantViolationException(
+                    $"Penulisan ditolak: {entry.Metadata.ClrType.Name} bukan milik tenant yang sedang aktif.");
+        }
     }
 }

@@ -1,10 +1,22 @@
-# Undangan Pernikahan Online (React 19 + .NET Web API)
+# Platform Undangan Pernikahan Online — multi-tenant (React 19 + .NET Web API)
 
-Aplikasi undangan pernikahan digital lengkap: halaman undangan untuk tamu (cover, nama tamu personal, mempelai, cerita, acara + hitung mundur, galeri, hadiah, RSVP, ucapan & doa, musik latar) dan CMS admin untuk mengelola semuanya.
+Aplikasi undangan pernikahan digital lengkap: halaman undangan untuk tamu (cover, nama tamu personal, mempelai, cerita, acara + hitung mundur, galeri, hadiah, RSVP, ucapan & doa, musik latar) dan CMS. **Fase 1 (fondasi multi-tenant)**: banyak customer, masing-masing dengan banyak undangan di `/i/{slug}`, plus panel Super Admin; data antar-tenant dipisahkan di backend dan diuji.
 
 Desain dan teks orisinal. Alur pengalaman mengikuti referensi (cover → hero → mempelai → acara → galeri → hadiah → RSVP/ucapan → penutup), tanpa menyalin kode, teks, atau aset situs referensi. Semua nama, foto, rekening, dan teks di data contoh bersifat fiktif.
 
-> **Status verifikasi.** Lingkungan tempat kode ini ditulis tidak memiliki .NET SDK dan tidak bisa mengunduh paket, jadi **backend belum pernah dikompilasi dan frontend belum pernah di-build di sini**. Yang sudah diperiksa: sintaks 25 file JS/JSX (0 galat), seluruh impor relatif ada, semua JSON konfigurasi valid, dan 8 tes `format.js` lolos. Langkah "Menjalankan" di bawah adalah pemeriksaan pertama yang sebenarnya; bila ada galat kompilasi kecil (mis. versi paket), perbaikannya biasanya satu baris.
+> **Status verifikasi.** Lingkungan tempat kode ini ditulis tidak memiliki .NET SDK dan tidak bisa mengunduh paket, jadi **kode backend Fase 1 dan seluruh tes C# belum pernah dikompilasi/dijalankan di sini**, dan frontend belum di-build. Yang sudah diperiksa: sintaks seluruh JS/JSX (0 galat), impor relatif dan ekspor, JSON konfigurasi, dan 8 tes `format.js`. Pemeriksaan pertama yang sebenarnya adalah `dotnet test` dan `npm run build` (bagian 5). Bila ada galat kompilasi kecil, kirimkan pesan galatnya.
+
+## 0. Fase 1: apa yang baru
+
+- **Peran**: `SuperAdmin` (pengelola platform) dan `CustomerAdmin` (pemilik tenant). Pendaftaran mandiri di `/register`.
+- **Multi-undangan**: satu tenant punya banyak undangan; alamat publik `/i/{slug}` (+ `?to=Nama` atau `?g=token`).
+- **Siklus hidup**: Draft → Published → Disabled → Archived (restore ke Draft). Halaman publik hanya melayani `Published` milik tenant aktif.
+- **Isolasi tenant berlapis** (bagian 1a), diuji di `TenantScopeTests` (level EF) dan `TenantIsolationTests` (level HTTP).
+- **Panel Super Admin** `/platform`: ringkasan, daftar tenant (tangguhkan/aktifkan), log audit.
+- **Batas sementara** dari konfigurasi (`Limits__*`) sampai ada Paket (Fase 3).
+- **Belum ada**: katalog template/tema + versi terbit (Fase 2); paket, pembayaran, laporan, domain khusus (Fase 3).
+
+> **Database lama tidak kompatibel.** Skema berubah total. Bila Anda sudah menjalankan versi sebelumnya: `docker compose down -v && docker compose up -d` lalu jalankan ulang backend (backend akan berhenti dengan pesan jelas jika menemukan skema lama).
 
 ---
 
@@ -23,10 +35,21 @@ Tamu / Admin (browser)
 |---|---|---|
 | Database | **PostgreSQL** (EF Core + Npgsql) | Relasional cocok untuk tamu↔RSVP↔ucapan, ada tier gratis terkelola (Neon, Supabase), mudah dijalankan lokal lewat Docker. |
 | Penyimpanan foto/musik | **Cloudflare R2** (S3-compatible) lewat `IPhotoStorage` | Tanpa biaya egress, CDN bawaan, gratis untuk skala undangan. Disk PaaS bersifat sementara, jadi foto tidak boleh disimpan di sana. Provider `Local` disediakan untuk pengembangan. Bisa diganti ke AWS S3/Backblaze/MinIO tanpa ubah kode (hanya konfigurasi). |
-| Auth admin | JWT Bearer, kebijakan `Admin`, hash sandi BCrypt | Sederhana untuk SPA + API terpisah domain. Token disimpan di `sessionStorage` (hilang saat tab ditutup). |
+| Auth | JWT Bearer, kebijakan `Customer`/`SuperAdmin`, hash sandi BCrypt | Sederhana untuk SPA + API terpisah domain. Token disimpan di `sessionStorage` (hilang saat tab ditutup). |
 | Personalisasi tamu | `?g=<token>` (tautan personal dari CMS) dan `?to=Nama+Tamu` (tautan umum) | `g` diambil dari server sehingga nama dan kuota tamu tidak bisa dipalsukan; `to` untuk tautan massal. |
 | Skema database | `EnsureCreated` untuk memulai cepat, `Migrate` untuk produksi | Lihat bagian 6. |
 | Styling | CSS biasa dengan design token | Tanpa dependensi UI tambahan; ganti warna/font di `:root`. |
+
+### 1a. Isolasi tenant (backend, bukan hanya UI)
+
+1. **Identitas dari server**: tenant berasal dari claim `tid` di token, lalu `TenantScopeFilter` memeriksa ulang keanggotaan dan status tenant di DB pada setiap request (tenant ditangguhkan → `403` seketika, walau token belum kedaluwarsa). Request tidak pernah membawa TenantId.
+2. **Filter rute**: `InvitationScopeFilter` memastikan `{invitationId}` milik tenant; selain itu `404`.
+3. **EF global query filter** pada semua entitas milik tenant (`TenantId == scope`), *fail-closed*: tanpa scope hasilnya kosong. Id tebakan tidak menemukan apa pun.
+4. **Guard `SaveChanges`**: mengisi TenantId otomatis, menolak mengubah TenantId, dan menolak tulis lintas tenant (`TenantViolationException`).
+5. **Database**: tabel anak punya foreign key komposit `(InvitationId, TenantId)` → `invitations(Id, TenantId)`, jadi baris yang menunjuk undangan tenant lain ditolak oleh PostgreSQL sendiri.
+6. **Publik**: DTO publik tidak memuat data internal; token tamu hanya berlaku di undangannya.
+
+Kompromi: slug bersifat unik se-platform sehingga pemeriksaan unik sengaja melewati filter (hanya mengembalikan boolean). Super Admin tidak punya akses `/api/app/**` (hanya `/api/platform/**`).
 
 ### Perlindungan spam dan penyalahgunaan
 - Rate limiting bawaan ASP.NET: login 5/menit/IP, kirim RSVP 8 per 10 menit/IP, unggah 60/menit, global 240/menit.
@@ -56,7 +79,7 @@ wedding-invitation/
 │  │  ├─ Data/{AppDbContext,SeedData}.cs
 │  │  ├─ Dtos/Dtos.cs              # Kontrak API + validasi
 │  │  ├─ Services/{Helpers,TokenService,PhotoStorage}.cs
-│  │  └─ Controllers/              # Public, Auth, AdminContent, AdminMedia, AdminGuests(+Responses)
+│  │  └─ Controllers/              # Public, Auth, AppInvitations, AppContent, AppMedia, AppGuests(+Responses), Platform
 │  └─ WeddingApi.Tests/            # xUnit
 └─ frontend/
    ├─ package.json  vite.config.js  vercel.json  .env.example  index.html
@@ -65,9 +88,9 @@ wedding-invitation/
       ├─ lib/{api,auth,format,image,sample}.js(x)  (+ format.test.js)
       ├─ hooks/hooks.js            # useAsync, useCountdown, useMusic, useReveal
       ├─ components/invitation/    # Cover, Sections, RsvpSection, Chrome
-      ├─ components/admin/         # ui, ResourceManager
+      ├─ components/admin/         # Shell, ui, ResourceManager
       ├─ pages/InvitationPage.jsx
-      ├─ pages/admin/              # AdminApp, Login, Dashboard, Settings, Content, Gallery, Guests, Responses, Account
+      ├─ pages/{auth,app,platform}/ # Login/Register; CustomerApp (undangan + isi); PlatformApp (Super Admin)
       └─ styles/{invitation,admin}.css
 ```
 
@@ -114,8 +137,9 @@ docker compose up -d
 # 2. Backend (terminal 1)
 cd backend/WeddingApi
 dotnet run --urls http://localhost:5080
-#   Development memakai kredensial lokal di appsettings.Development.json:
-#   admin@example.com / ganti-password-ini-123  (ubah di file itu atau lewat env Seed__AdminPassword)
+#   Akun lokal (appsettings.Development.json, khusus dev):
+#     Super Admin : superadmin@example.com / ganti-password-super-123
+#     Customer    : demo@example.com / demo-password-123   (undangan contoh: /i/laras-bima)
 #   Dokumentasi interaktif: http://localhost:5080/scalar
 
 # 3. Frontend (terminal 2)
@@ -124,11 +148,11 @@ npm install
 cp .env.example .env.local        # VITE_API_URL=http://localhost:5080
 npm run dev
 ```
-- Undangan: `http://localhost:5173/?to=Deni+Uty`
+- Beranda: `http://localhost:5173/` · Undangan contoh: `http://localhost:5173/i/laras-bima?to=Deni+Uty`
 - Tautan personal tamu contoh: lihat log backend ("Tautan tamu contoh: /?g=…") atau menu **Tamu & Tautan** di CMS.
-- CMS: `http://localhost:5173/admin`
+- CMS customer: `http://localhost:5173/app` (atau daftar di `/register`) · Super Admin: login lalu otomatis ke `/platform`
 
-Saat pertama dijalankan, backend membuat tabel, admin awal, dan data contoh (`Seed__SampleData=true`).
+Saat pertama dijalankan, backend membuat tabel, Super Admin, tenant demo, dan undangan contoh (`Seed__SampleData=true`).
 
 ---
 
@@ -182,16 +206,16 @@ ASPNETCORE_ENVIRONMENT=Production
 ConnectionStrings__Default=postgres://…
 Jwt__Key=<openssl rand -base64 48>
 Cors__AllowedOrigins__0=https://<domain-frontend>
-Seed__AdminEmail=<email Anda>
+Seed__AdminEmail=<email Super Admin>
 Seed__AdminPassword=<sandi kuat ≥10 karakter>
 Storage__Provider=S3  (+ Storage__S3__*)
 ```
-Cek `https://<api>/health`. Setelah login pertama, ganti sandi di menu **Akun** lalu kosongkan `Seed__AdminPassword`. Backend menolak start di Production bila `Jwt__Key` masih kunci contoh atau kurang dari 32 karakter.
+Cek `https://<api>/health`. Setelah login pertama, ganti sandi di menu **Akun** lalu kosongkan `Seed__AdminPassword`; set `Seed__SampleData=false`. Backend menolak start di Production bila `Jwt__Key` masih kunci contoh atau kurang dari 32 karakter.
 
 Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.dll` di host mana pun yang mendukung .NET 10 (Azure App Service, VPS + Nginx, dsb.).
 
 ### d. Frontend ke Vercel
-1. Import repositori di Vercel, **Root Directory = `frontend`** (Framework: Vite terdeteksi otomatis; `vercel.json` sudah memuat rewrite SPA agar `/admin` dan `/?g=…` tidak 404 saat di-refresh).
+1. Import repositori di Vercel, **Root Directory = `frontend`** (Framework: Vite terdeteksi otomatis; `vercel.json` sudah memuat rewrite SPA agar `/app`, `/platform`, `/i/…` dan `/?g=…` tidak 404 saat di-refresh).
 2. Environment Variable: `VITE_API_URL=https://<url-backend>` (tanpa garis miring akhir). Jangan set `VITE_USE_SAMPLE`.
 3. Deploy, lalu tambahkan URL Vercel ke `Cors__AllowedOrigins__0` di backend dan restart backend.
 4. Opsional: domain kustom di Vercel; tambahkan juga ke daftar CORS.
@@ -210,8 +234,9 @@ Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.d
 
 ## 9. Asumsi dan keterbatasan
 
-- Satu undangan per instalasi (tabel pengaturan satu baris, satu pasangan). Multi-undangan/multi-tenant tidak termasuk.
-- Satu peran admin; belum ada pengelolaan banyak admin atau pemulihan sandi via email.
+- Satu pengguna per tenant (peran Owner); belum ada undangan anggota tim atau pemulihan sandi via email.
+- Perubahan isi pada undangan `Published` langsung tampil di publik; konfigurasi terbit terversi menunggu Fase 2. Draft belum bisa dipratinjau publik.
+- Batas pemakaian masih konfigurasi global, belum per paket.
 - Token admin di `sessionStorage` rentan jika ada celah XSS; alternatifnya cookie `httpOnly` + proteksi CSRF, yang butuh domain frontend/API satu situs. Frontend mengeluarkan konten pengguna hanya lewat React (otomatis di-escape) dan tidak memakai `dangerouslySetInnerHTML`.
 - Pembatas laju bersifat per instans (memori). Bila backend dijalankan lebih dari satu instans, gunakan pembatas terdistribusi atau batasi di CDN/WAF.
 - `ForwardedHeaders` mempercayai semua proxy agar IP klien benar di balik PaaS; persempit jika host Anda mendukungnya.

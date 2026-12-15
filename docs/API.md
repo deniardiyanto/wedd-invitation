@@ -7,11 +7,21 @@ Basis URL lokal: `http://localhost:5080`. Semua respons berupa JSON (camelCase).
   "errors": { "Name": ["Nama minimal 2 karakter."] } }
 ```
 
-Galat umum: `400` validasi, `401` belum login / token kedaluwarsa, `404` tidak ditemukan, `429` kena rate limit (header `Retry-After`), `500` galat server (`{ "title": "…" }`).
+Galat umum: `400` validasi, `401` belum login / token kedaluwarsa, `403` peran tidak sesuai / organisasi ditangguhkan, `404` tidak ditemukan (juga dipakai untuk data milik tenant lain, agar keberadaan ID tidak bocor), `409` konflik aturan bisnis (batas, transisi status), `429` kena rate limit (header `Retry-After`), `500` galat server (`{ "title": "…" }`).
 
 Dokumentasi interaktif (OpenAPI + UI Scalar) aktif bila `Docs__Enabled=true`: `/scalar` dan `/openapi/v1.json`.
 
-Autentikasi admin: header `Authorization: Bearer <token>` dari `POST /api/auth/login`. Token berlaku `Jwt__ExpiresMinutes` (default 120).
+Autentikasi: header `Authorization: Bearer <token>` dari `POST /api/auth/login`. Token berlaku `Jwt__ExpiresMinutes` (default 120).
+
+## Model akses
+
+| Area | Prefix | Siapa | Isolasi |
+|---|---|---|---|
+| Publik | `/api/public/i/{slug}` | siapa saja | Hanya undangan `Published` milik tenant `Active`; selain itu `404`. |
+| Customer | `/api/app/**` | `CustomerAdmin` (claim `tid`) | Tenant diambil dari **token + DB** (bukan dari request). Keanggotaan dan status tenant diperiksa ulang di DB pada setiap request. `{invitationId}` di rute wajib milik tenant tersebut, kalau tidak `404`. |
+| Platform | `/api/platform/**` | `SuperAdmin` | Melihat lintas tenant; tidak punya akses `/api/app/**`. |
+
+Token JWT berisi `sub`, `email`, `role` (`SuperAdmin` \| `CustomerAdmin`), dan `tid` (hanya customer).
 
 ## Kesehatan
 | Metode | Path | Keterangan |
@@ -22,96 +32,97 @@ Autentikasi admin: header `Authorization: Bearer <token>` dari `POST /api/auth/l
 
 | Metode | Path | Rate limit | Keterangan |
 |---|---|---|---|
-| GET | `/api/public/invitation?g={token}` | global | Seluruh isi undangan. `g` opsional; bila valid, `guest` terisi. |
-| GET | `/api/public/wishes?page=1&pageSize=10` | global | Ucapan berstatus `Approved`, terbaru dulu. `pageSize` 1–30. |
-| POST | `/api/public/rsvp` | 8 / 10 menit / IP | Konfirmasi kehadiran + ucapan opsional. |
+| GET | `/api/public/i/{slug}?g={token}` | global | Isi undangan. `g` opsional; hanya dikenali bila tamu milik undangan ini. |
+| GET | `/api/public/i/{slug}/wishes?page=1&pageSize=10` | global | Ucapan `Approved`, terbaru dulu (1–30). |
+| POST | `/api/public/i/{slug}/rsvp` | 8 / 10 menit / IP | RSVP + ucapan opsional. |
 
-`GET /api/public/invitation` →
-```json
-{
-  "settings": { "brideName": "Laras", "groomName": "Bima", "coverPhotoUrl": "https://…", "musicUrl": null,
-                "timeZoneLabel": "WIB", "utcOffsetMinutes": 420, "…": "…" },
-  "events": [ { "id": 1, "title": "Akad Nikah", "eventDate": "2027-03-20", "startTime": "08:00", "endTime": "10:00",
-                "venueName": "…", "address": "…", "mapUrl": "https://…",
-                "startsAtUtc": "2027-03-20T01:00:00Z", "endsAtUtc": "2027-03-20T03:00:00Z", "sortOrder": 1 } ],
-  "story":  [ { "id": 1, "title": "…", "dateLabel": "2019", "body": "…", "sortOrder": 1 } ],
-  "photos": [ { "id": 1, "url": "https://…", "caption": null, "sortOrder": 1 } ],
-  "gifts":  [ { "id": 1, "bank": "…", "accountNumber": "…", "accountHolder": "…", "sortOrder": 1 } ],
-  "guest":  { "name": "Deni Uty", "maxGuests": 3, "responded": false, "attending": null, "guestCount": null }
-}
-```
+Bentuk respons dan body RSVP sama seperti sebelumnya (`settings`, `events`, `story`, `photos`, `gifts`, `guest`; RSVP `{ name, attending, guestCount, message?, guestToken?, website }` → `{ ok, wishStatus }`). Tidak ada `tenantId`, data tamu lain, atau nomor telepon di respons publik. Ucapan baru mengikuti `autoApproveWishes` milik undangan itu.
 
-`POST /api/public/rsvp`
-```json
-{ "name": "Deni Uty", "attending": true, "guestCount": 2, "message": "Selamat!", "guestToken": "abc123def456", "website": "" }
-```
-- `name` 2–80 karakter; `message` ≤ 500; `guestCount` 1..`maxGuests` (5 untuk tautan umum, kuota tamu untuk tautan personal) bila `attending=true`, diabaikan (0) bila tidak hadir.
-- `website` adalah honeypot: harus kosong. Bila terisi, server membalas sukses palsu tanpa menyimpan.
-- Dengan `guestToken` valid: satu RSVP per tamu (diperbarui bila dikirim ulang). Tanpa token: RSVP dicocokkan berdasarkan nama.
-- Respons: `{ "ok": true, "wishStatus": "Approved" | "Pending" | null }`.
+Frontend: `/i/{slug}?to=Deni+Uty` (nama bebas) atau `/i/{slug}?g={token}` (tautan personal).
 
 ## Auth
 
 | Metode | Path | Auth | Keterangan |
 |---|---|---|---|
-| POST | `/api/auth/login` | – (5/menit/IP) | Body `{ email, password }` → `{ token, expiresAt, email }`; `401` bila salah. |
-| GET | `/api/auth/me` | Admin | `{ email }` — dipakai frontend untuk memvalidasi sesi. |
-| POST | `/api/auth/change-password` | Admin | Body `{ currentPassword, newPassword }` (baru ≥ 10 karakter) → `204`. |
+| POST | `/api/auth/login` | – (5/menit/IP) | `{ email, password }` → `{ token, expiresAt, email, role, tenantId?, tenantName? }`. `401` bila salah (pesan sama untuk email/sandi), `403` bila organisasi ditangguhkan. |
+| POST | `/api/auth/register` | – (5/10 menit/IP) | `{ tenantName, email, password(≥10) }` → seperti login. Membuat tenant + pemilik. `403` bila `Registration__Enabled=false`; `400` bila email sudah dipakai. |
+| GET | `/api/auth/me` | Login | `{ email, role, tenantId?, tenantName? }` |
+| POST | `/api/auth/change-password` | Login | `{ currentPassword, newPassword }` → `204` |
 
-## Admin (semua memerlukan peran `Admin`)
+## Customer: undangan (`/api/app/invitations`, peran `CustomerAdmin`)
 
-### Pengaturan
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/api/admin/settings` | Objek pengaturan (bentuk sama dengan `settings` publik + `updatedAt`). |
-| PUT | `/api/admin/settings` | Simpan seluruh pengaturan (upsert). Wajib: `brideName`, `brideFullName`, `groomName`, `groomFullName`, `timeZoneLabel`. URL harus `http(s)` atau `/…`. |
+| GET | `/api/app/invitations` | Daftar undangan tenant (ringkas + status + jumlah tamu). |
+| POST | `/api/app/invitations` | `{ title, slug? }` → `201`. Slug otomatis dari judul bila kosong. `409` bila batas undangan tercapai; `400` bila slug tidak valid/dipakai. |
+| GET | `/api/app/invitations/{id}` | Detail. |
+| PUT | `/api/app/invitations/{id}` | `{ title, slug, autoApproveWishes }`. Slug tidak bisa diubah saat `Published` (`409`). |
+| POST | `/api/app/invitations/{id}/status` | `{ status }`: `Published`, `Disabled`, `Archived`, `Draft`. |
 
-### Acara, cerita, hadiah (CRUD)
-| Metode | Path | Body |
+Slug: 3–50 karakter, huruf kecil/angka/strip, unik se-platform, kata cadangan (`admin`, `api`, `app`, `login`, …) ditolak.
+
+Transisi status: `Draft→{Published,Archived}`, `Published→{Disabled,Archived}`, `Disabled→{Published,Archived}`, `Archived→{Draft}`; lainnya `409`. Menerbitkan butuh nama kedua mempelai dan minimal satu acara (`400`).
+
+Batas sementara dari konfigurasi (akan diganti batas per paket pada Fase 3): `Limits__MaxInvitationsPerTenant` (undangan non-arsip), `Limits__MaxGuestsPerInvitation`, `Limits__MaxPhotosPerInvitation`; melampaui → `409`.
+
+## Customer: isi undangan (`/api/app/invitations/{invitationId}/…`)
+
+Semua rute di bawah ini mengembalikan `404` bila `invitationId` bukan milik tenant pemanggil.
+
+### Pengaturan, acara, cerita, hadiah
+| Metode | Path | Keterangan |
 |---|---|---|
-| GET/POST | `/api/admin/events` | `{ title, eventDate:"YYYY-MM-DD", startTime:"HH:mm", endTime?:"HH:mm", venueName, address, mapUrl?, sortOrder }` |
-| PUT/DELETE | `/api/admin/events/{id}` | idem; jam selesai harus setelah jam mulai |
-| GET/POST | `/api/admin/story` | `{ title, dateLabel, body, sortOrder }` |
-| PUT/DELETE | `/api/admin/story/{id}` | idem |
-| GET/POST | `/api/admin/gifts` | `{ bank, accountNumber, accountHolder, sortOrder }` |
-| PUT/DELETE | `/api/admin/gifts/{id}` | idem |
+| GET / PUT | `…/settings` | Objek pengaturan (dibuat otomatis dengan teks bawaan saat pertama dibuka). Wajib: `brideName`, `brideFullName`, `groomName`, `groomFullName`, `timeZoneLabel`. |
+| GET / POST | `…/events` | `{ title, eventDate:"YYYY-MM-DD", startTime:"HH:mm", endTime?, venueName, address, mapUrl?, sortOrder }` |
+| PUT / DELETE | `…/events/{id}` | |
+| GET / POST | `…/story` , PUT/DELETE `…/story/{id}` | `{ title, dateLabel, body, sortOrder }` |
+| GET / POST | `…/gifts` , PUT/DELETE `…/gifts/{id}` | `{ bank, accountNumber, accountHolder, sortOrder }` |
 
 `POST` → `201`, `PUT` → objek terbaru, `DELETE` → `204`.
 
 ### Media
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/api/admin/photos` | Foto galeri berurutan. |
-| POST | `/api/admin/photos` | `multipart/form-data`: `file` (JPG/PNG/WebP ≤ 8 MB), `caption?`. Ditambahkan di urutan terakhir. |
-| PUT | `/api/admin/photos/{id}` | `{ caption }` |
-| PUT | `/api/admin/photos/reorder` | `{ ids: [3,1,2] }` urutan baru → `204` |
-| DELETE | `/api/admin/photos/{id}` | Hapus record dan file di storage. |
-| POST | `/api/admin/uploads/image` | `file` → `{ url }` (foto mempelai/cover/penutup). |
-| POST | `/api/admin/uploads/audio` | `file` MP3 ≤ 10 MB → `{ url }`. |
+| GET | `…/photos` | Galeri berurutan. |
+| POST | `…/photos` | `multipart/form-data`: `file` (JPG/PNG/WebP ≤ 8 MB), `caption?`. `409` bila melewati batas foto. |
+| PUT | `…/photos/{id}` | `{ caption }` |
+| PUT | `…/photos/reorder` | `{ ids:[…] }` → `204` |
+| DELETE | `…/photos/{id}` | Hapus record dan file. |
+| POST | `…/uploads/image` · `…/uploads/audio` | `file` → `{ url }` |
 
-Unggahan: tipe diverifikasi dari isi file; format lain → `400` dengan `errors.file`. Rate limit 60/menit.
+Tipe file diverifikasi dari isi (magic bytes). Kunci storage berawalan `t{tenantId}/i{invitationId}/…`.
 
 ### Tamu
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/api/admin/guests?search=&page=1&pageSize=20` | `{ items:[{ id,name,slug,phone,group,maxGuests,createdAt,attending,guestCount }], total, page, pageSize }` |
-| POST | `/api/admin/guests` | `{ name, phone?, group?, maxGuests }` — `slug` dibuat acak otomatis. |
-| POST | `/api/admin/guests/bulk` | `{ guests:[…GuestInput] }` (maks 500) → `{ created }` |
-| PUT/DELETE | `/api/admin/guests/{id}` | Hapus tamu ikut menghapus RSVP-nya; ucapan tetap ada. |
-| POST | `/api/admin/guests/{id}/regenerate-link` | Buat `slug` baru; tautan lama berhenti berlaku. |
+| GET | `…/guests?search=&page=1&pageSize=20` | `{ items:[{ id,name,slug,phone,group,maxGuests,createdAt,attending,guestCount }], total, page, pageSize }` |
+| POST | `…/guests` | `{ name, phone?, group?, maxGuests }`; `409` bila batas tamu tercapai. |
+| POST | `…/guests/bulk` | `{ guests:[…] }` (maks 500) → `{ created }` |
+| PUT / DELETE | `…/guests/{id}` | Id tamu hanya berlaku di undangan pada rute. |
+| POST | `…/guests/{id}/regenerate-link` | Token baru; tautan lama mati. |
 
-Tautan personal = `https://<frontend>/?g={slug}`.
+Tautan personal = `https://<frontend>/i/{slug-undangan}?g={guest.slug}`.
 
 ### RSVP, ucapan, ringkasan
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/api/admin/dashboard` | `{ guests, guestsResponded, rsvpYes, rsvpNo, attendees, wishesApproved, wishesPending, wishesHidden, photos }` |
-| GET | `/api/admin/rsvps?attending=true&page=1&pageSize=20` | Daftar RSVP terbaru. |
-| DELETE | `/api/admin/rsvps/{id}` | |
-| GET | `/api/admin/rsvps/export` | CSV UTF-8 (dengan BOM, aman untuk Excel). |
-| GET | `/api/admin/wishes?status=Pending&page=1` | `status`: `Pending` \| `Approved` \| `Hidden`. |
-| PATCH | `/api/admin/wishes/{id}/status` | `{ "status": "Approved" }` |
-| DELETE | `/api/admin/wishes/{id}` | |
+| GET | `…/dashboard` | Statistik undangan. |
+| GET | `…/rsvps?attending=&page=&pageSize=` · DELETE `…/rsvps/{id}` · GET `…/rsvps/export` | Daftar, hapus, CSV (aman dari formula injection). |
+| GET | `…/wishes?status=Pending&page=1` | `Pending` \| `Approved` \| `Hidden`. |
+| PATCH | `…/wishes/{id}/status` | `{ "status": "Approved" }` → `204` |
+| DELETE | `…/wishes/{id}` | |
+
+## Platform (`/api/platform`, peran `SuperAdmin`)
+
+| Metode | Path | Keterangan |
+|---|---|---|
+| GET | `/api/platform/overview` | Jumlah tenant, undangan per status, tamu, RSVP. |
+| GET | `/api/platform/tenants` | Daftar tenant + jumlah undangan/pengguna. |
+| PATCH | `/api/platform/tenants/{id}/status` | `{ "status": "Active" \| "Suspended" }` → `204`. Ditangguhkan: customer langsung `403` (token lama pun), login `403`, halaman publik `404`. |
+| GET | `/api/platform/audit?tenantId=&page=&pageSize=` | Log aktivitas (login, register, perubahan undangan/status/pengaturan, hapus tamu/foto, status tenant, IP). |
 
 ## File statis (provider Local)
-`GET /uploads/{folder}/{file}` — hanya aktif bila `Storage__Provider=Local`. Dengan `S3`, URL file mengarah ke `Storage__S3__PublicBaseUrl`.
+`GET /uploads/…` hanya aktif bila `Storage__Provider=Local`. Dengan `S3`, URL mengarah ke `Storage__S3__PublicBaseUrl`.
+
+## Belum ada (fase berikutnya)
+Katalog template/tema + versi terbit (Fase 2); paket, batas per paket, pembayaran, transaksi, laporan, domain khusus (Fase 3).

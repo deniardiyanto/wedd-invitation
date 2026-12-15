@@ -188,7 +188,7 @@ public class RsvpRequest
 public record RsvpAdminDto(int Id, string Name, bool Attending, int GuestCount, int? GuestId, DateTime CreatedAt, DateTime UpdatedAt);
 
 public record WishPublicDto(int Id, string Name, string Message, DateTime CreatedAt);
-public record WishAdminDto(int Id, string Name, string Message, string Status, DateTime CreatedAt);
+public record WishAdminDto(int Id, string Name, string Message, WishStatus Status, DateTime CreatedAt);
 
 public class WishStatusInput
 {
@@ -205,7 +205,67 @@ public class LoginRequest
     [Required, StringLength(200)] public string Password { get; set; } = "";
 }
 
-public record LoginResponse(string Token, DateTime ExpiresAt, string Email);
+public record LoginResponse(string Token, DateTime ExpiresAt, string Email, string Role, int? TenantId, string? TenantName);
+
+public record MeDto(string Email, string Role, int? TenantId, string? TenantName);
+
+public class RegisterRequest
+{
+    [Required, StringLength(120, MinimumLength = 2, ErrorMessage = "Nama organisasi 2–120 karakter.")]
+    public string TenantName { get; set; } = "";
+    [Required, EmailAddress, StringLength(200)] public string Email { get; set; } = "";
+    [Required, StringLength(200, MinimumLength = 10, ErrorMessage = "Kata sandi minimal 10 karakter.")]
+    public string Password { get; set; } = "";
+}
+
+// ---------- Undangan (customer) ----------
+
+public record InvitationSummaryDto(
+    int Id, string Slug, string Title, InvitationStatus Status,
+    DateTime CreatedAt, DateTime UpdatedAt, DateTime? PublishedAt, int GuestCount);
+
+public record InvitationDetailDto(
+    int Id, string Slug, string Title, InvitationStatus Status, bool AutoApproveWishes,
+    string PublicPath, DateTime CreatedAt, DateTime UpdatedAt, DateTime? PublishedAt);
+
+public class InvitationCreateInput
+{
+    [Required, StringLength(120, MinimumLength = 2, ErrorMessage = "Judul 2–120 karakter.")]
+    public string Title { get; set; } = "";
+    /// <summary>Opsional. Bila kosong, dibuat otomatis dari judul.</summary>
+    [StringLength(50)] public string? Slug { get; set; }
+}
+
+public class InvitationUpdateInput
+{
+    [Required, StringLength(120, MinimumLength = 2, ErrorMessage = "Judul 2–120 karakter.")]
+    public string Title { get; set; } = "";
+    [Required, StringLength(50)] public string Slug { get; set; } = "";
+    public bool AutoApproveWishes { get; set; } = true;
+}
+
+public class InvitationStatusInput
+{
+    [Required] public InvitationStatus? Status { get; set; }
+}
+
+// ---------- Panel platform (Super Admin) ----------
+
+public record TenantAdminDto(
+    int Id, string Name, TenantStatus Status, DateTime CreatedAt,
+    string? OwnerEmail, int Invitations, int PublishedInvitations);
+
+public class TenantStatusInput
+{
+    [Required] public TenantStatus? Status { get; set; }
+}
+
+public record PlatformOverviewDto(
+    int Tenants, int SuspendedTenants, int Invitations, int PublishedInvitations, int Guests, int Rsvps);
+
+public record AuditLogDto(
+    long Id, int? TenantId, int? UserId, string Action, string? EntityType, string? EntityId,
+    string? Detail, string? Ip, DateTime CreatedAt);
 
 public class ChangePasswordRequest
 {

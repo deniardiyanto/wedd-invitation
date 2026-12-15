@@ -9,6 +9,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using WeddingApi.Data;
+using WeddingApi.Models;
 using WeddingApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,8 +24,25 @@ builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 12_000_000);
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 12_000_000);
 
 // ---------- Database ----------
-var connection = ConnectionStringHelper.Normalize(config.GetConnectionString("Default") ?? config["DATABASE_URL"]);
-builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
+// Postgres (default, produksi). Sqlite hanya untuk uji coba lokal tanpa Docker dan untuk tes otomatis.
+var useSqlite = string.Equals(config["Database:Provider"], "Sqlite", StringComparison.OrdinalIgnoreCase);
+var connection = useSqlite
+    ? config.GetConnectionString("Default") ?? "Data Source=wedding.db"
+    : ConnectionStringHelper.Normalize(config.GetConnectionString("Default") ?? config["DATABASE_URL"]);
+
+builder.Services.AddDbContext<AppDbContext>(o =>
+{
+    if (useSqlite) o.UseSqlite(connection);
+    else o.UseNpgsql(connection);
+});
+
+// ---------- Konteks tenant, filter akses, audit ----------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<TenantScope>();
+builder.Services.AddScoped<TenantScopeFilter>();
+builder.Services.AddScoped<InvitationScopeFilter>();
+builder.Services.AddScoped<BypassScopeFilter>();
+builder.Services.AddScoped<AuditService>();
 
 // ---------- Auth (JWT) ----------
 builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
@@ -51,7 +69,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Admin", p => p.RequireAuthenticatedUser().RequireRole("Admin"));
+    // Customer: harus CustomerAdmin dan punya klaim tenant; keanggotaan diverifikasi ulang oleh TenantScopeFilter.
+    .AddPolicy("Customer", p => p.RequireAuthenticatedUser().RequireRole(Roles.CustomerAdmin).RequireClaim("tid"))
+    .AddPolicy("SuperAdmin", p => p.RequireAuthenticatedUser().RequireRole(Roles.SuperAdmin));
 
 // ---------- Storage ----------
 if (string.Equals(config["Storage:Provider"], "S3", StringComparison.OrdinalIgnoreCase))
@@ -65,18 +85,22 @@ builder.Services.AddCors(o => o.AddPolicy("frontend", p =>
     p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
 // ---------- Rate limiting (anti-spam / brute force) ----------
-static string ClientKey(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-static RateLimitPartition<string> Fixed(string prefix, HttpContext c, int permits, TimeSpan window) =>
-    RateLimitPartition.GetFixedWindowLimiter($"{prefix}:{ClientKey(c)}", _ => new FixedWindowRateLimiterOptions
-    {
-        PermitLimit = permits, Window = window, QueueLimit = 0
-    });
+// RateLimiting:Enabled=false hanya untuk tes otomatis.
+var rateLimitEnabled = config.GetValue("RateLimiting:Enabled", true);
+RateLimitPartition<string> Fixed(string prefix, HttpContext c, int permits, TimeSpan window) =>
+    rateLimitEnabled
+        ? RateLimitPartition.GetFixedWindowLimiter($"{prefix}:{c.Connection.RemoteIpAddress}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permits, Window = window, QueueLimit = 0
+        })
+        : RateLimitPartition.GetNoLimiter(prefix);
 
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => Fixed("global", c, 240, TimeSpan.FromMinutes(1)));
     o.AddPolicy("login", c => Fixed("login", c, 5, TimeSpan.FromMinutes(1)));
+    o.AddPolicy("register", c => Fixed("register", c, 5, TimeSpan.FromMinutes(10)));
     o.AddPolicy("public-write", c => Fixed("write", c, 8, TimeSpan.FromMinutes(10)));
     o.AddPolicy("upload", c => Fixed("upload", c, 60, TimeSpan.FromMinutes(1)));
     o.OnRejected = async (ctx, ct) =>
@@ -103,13 +127,31 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 // ---------- Inisialisasi database & seed ----------
-using (var scope = app.Services.CreateScope())
+using (var scopeHolder = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (string.Equals(config["Database:Mode"], "Migrate", StringComparison.OrdinalIgnoreCase))
+    var sp = scopeHolder.ServiceProvider;
+    var db = sp.GetRequiredService<AppDbContext>();
+    var migrate = string.Equals(config["Database:Mode"], "Migrate", StringComparison.OrdinalIgnoreCase);
+
+    if (migrate)
+    {
         await db.Database.MigrateAsync();
+    }
     else
+    {
+        // Skema lama (sebelum multi-tenant) tidak bisa di-upgrade otomatis oleh EnsureCreated.
+        if (db.Database.IsNpgsql() &&
+            await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('public.admin_users') IS NOT NULL AS \"Value\"").SingleAsync())
+        {
+            throw new InvalidOperationException(
+                "Database masih berisi skema lama (sebelum multi-tenant). Hapus database lalu jalankan ulang, " +
+                "mis. untuk Docker lokal: 'docker compose down -v' lalu 'docker compose up -d'.");
+        }
         await db.Database.EnsureCreatedAsync();
+    }
+
+    // Seed berjalan di luar request: satu-satunya tempat (selain jalur publik/platform) yang memakai Bypass.
+    sp.GetRequiredService<TenantScope>().Bypass = true;
     await SeedData.RunAsync(db, config, app.Logger);
 }
 
@@ -155,17 +197,11 @@ if (app.Services.GetRequiredService<IPhotoStorage>() is LocalPhotoStorage local)
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiting();
 
-// if (config.GetValue("Docs:Enabled", false))
-// {
-//     app.MapOpenApi();
-//     app.MapScalarApiReference(); // UI dokumentasi di /scalar
-// }
-if (env.IsDevelopment() || config.GetValue("Docs:Enabled", false))
+if (config.GetValue("Docs:Enabled", false))
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(); // UI dokumentasi di /scalar
 }
-
 
 app.Run();
 

@@ -17,7 +17,7 @@ function validate(v, maxGuests) {
 
 const when = (iso) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
 
-function Wishes({ refreshKey }) {
+function Wishes({ slug, refreshKey }) {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -27,16 +27,16 @@ function Wishes({ refreshKey }) {
   useEffect(() => {
     const ctrl = new AbortController();
     setStatus('loading');
-    publicApi.wishes(1, 10, ctrl.signal)
+    publicApi.wishes(slug, 1, 10, ctrl.signal)
       .then((r) => { setItems(r.items); setTotal(r.total); setPage(1); setStatus('ready'); })
       .catch((e) => { if (e.name !== 'AbortError') setStatus('error'); });
     return () => ctrl.abort();
-  }, [refreshKey]);
+  }, [slug, refreshKey]);
 
   const more = async () => {
     setLoadingMore(true);
     try {
-      const r = await publicApi.wishes(page + 1, 10);
+      const r = await publicApi.wishes(slug, page + 1, 10);
       setItems((prev) => [...prev, ...r.items.filter((n) => !prev.some((p) => p.id === n.id))]);
       setPage(page + 1);
       setTotal(r.total);
@@ -67,7 +67,7 @@ function Wishes({ refreshKey }) {
   );
 }
 
-export default function RsvpSection({ guest, guestName, token }) {
+export default function RsvpSection({ slug, guest, guestName, token }) {
   const maxGuests = guest?.maxGuests ?? 5;
   const [values, setValues] = useState({
     name: guestName && guestName !== 'Tamu Undangan' ? guestName : '',
@@ -93,7 +93,7 @@ export default function RsvpSection({ guest, guestName, token }) {
     setSubmitting(true);
     setResult(null);
     try {
-      const r = await publicApi.rsvp({
+      const r = await publicApi.rsvp(slug, {
         name: values.name.trim(),
         attending: values.attending,
         guestCount: values.attending ? Number(values.guestCount) : 0,
@@ -180,7 +180,7 @@ export default function RsvpSection({ guest, guestName, token }) {
         {result && <p className={result.ok ? 'form-ok' : 'form-error'} role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
       </form>
 
-      <Wishes refreshKey={refreshKey} />
+      <Wishes slug={slug} refreshKey={refreshKey} />
     </section>
   );
 }

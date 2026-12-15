@@ -1,9 +1,58 @@
+using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using Npgsql;
 using WeddingApi.Dtos;
 using WeddingApi.Models;
 
 namespace WeddingApi.Services;
+
+/// <summary>Alamat publik undangan (/i/{slug}): huruf kecil, angka, tanda hubung; 3–50 karakter.</summary>
+public static partial class InvitationSlug
+{
+    // Kata yang dipakai rute aplikasi/infrastruktur tidak boleh jadi slug.
+    private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
+    {
+        "admin", "app", "api", "platform", "login", "register", "i", "preview", "uploads",
+        "assets", "health", "scalar", "openapi", "static", "www"
+    };
+
+    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial Regex ValidPattern();
+
+    [GeneratedRegex("[^a-z0-9]+")]
+    private static partial Regex NonAlnum();
+
+    public static string Normalize(string? s) => (s ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>Mengembalikan pesan galat, atau null bila slug valid.</summary>
+    public static string? Validate(string slug)
+    {
+        if (slug.Length < 3 || slug.Length > 50) return "Alamat harus 3–50 karakter.";
+        if (!ValidPattern().IsMatch(slug)) return "Alamat hanya boleh huruf kecil, angka, dan tanda hubung (tidak di awal/akhir).";
+        if (Reserved.Contains(slug)) return "Alamat ini dicadangkan sistem. Pilih yang lain.";
+        return null;
+    }
+
+    /// <summary>"Laras & Bima 2027" -> "laras-bima-2027".</summary>
+    public static string FromTitle(string title)
+    {
+        var d = (title ?? "").Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder();
+        foreach (var c in d)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+        var s = NonAlnum().Replace(sb.ToString().ToLowerInvariant(), "-").Trim('-');
+        if (s.Length > 40) s = s[..40].Trim('-');
+        return s.Length >= 3 && !Reserved.Contains(s) ? s : "undangan-" + SlugGenerator.Create(5);
+    }
+
+    public static string WithSuffix(string slug)
+    {
+        var baseSlug = slug.Length > 44 ? slug[..44].Trim('-') : slug;
+        return $"{baseSlug}-{SlugGenerator.Create(4)}";
+    }
+}
 
 public static class SlugGenerator
 {
