@@ -1,0 +1,16 @@
+# Hanya untuk pengembangan lokal: PostgreSQL.
+# Kredensial di bawah sengaja sederhana dan HANYA untuk mesin lokal.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wedding
+      POSTGRES_USER: wedding
+      POSTGRES_PASSWORD: wedding_local_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - wedding_pg:/var/lib/postgresql/data
+
+volumes:
+  wedding_pg:

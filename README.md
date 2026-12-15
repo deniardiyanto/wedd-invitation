@@ -1,0 +1,225 @@
+# Undangan Pernikahan Online (React 19 + .NET Web API)
+
+Aplikasi undangan pernikahan digital lengkap: halaman undangan untuk tamu (cover, nama tamu personal, mempelai, cerita, acara + hitung mundur, galeri, hadiah, RSVP, ucapan & doa, musik latar) dan CMS admin untuk mengelola semuanya.
+
+Desain dan teks orisinal. Alur pengalaman mengikuti referensi (cover → hero → mempelai → acara → galeri → hadiah → RSVP/ucapan → penutup), tanpa menyalin kode, teks, atau aset situs referensi. Semua nama, foto, rekening, dan teks di data contoh bersifat fiktif.
+
+> **Status verifikasi.** Lingkungan tempat kode ini ditulis tidak memiliki .NET SDK dan tidak bisa mengunduh paket, jadi **backend belum pernah dikompilasi dan frontend belum pernah di-build di sini**. Yang sudah diperiksa: sintaks 25 file JS/JSX (0 galat), seluruh impor relatif ada, semua JSON konfigurasi valid, dan 8 tes `format.js` lolos. Langkah "Menjalankan" di bawah adalah pemeriksaan pertama yang sebenarnya; bila ada galat kompilasi kecil (mis. versi paket), perbaikannya biasanya satu baris.
+
+---
+
+## 1. Arsitektur dan keputusan teknis
+
+```
+Tamu / Admin (browser)
+        │  HTTPS
+        ▼
+ Vercel ── React 19 + Vite (SPA)  ──── fetch JSON ────►  .NET 10 Web API  ──► PostgreSQL (Neon/Supabase/lokal)
+                                                              │
+                                                              └──► Object storage S3-compatible (Cloudflare R2)
+```
+
+| Keputusan | Pilihan | Alasan |
+|---|---|---|
+| Database | **PostgreSQL** (EF Core + Npgsql) | Relasional cocok untuk tamu↔RSVP↔ucapan, ada tier gratis terkelola (Neon, Supabase), mudah dijalankan lokal lewat Docker. |
+| Penyimpanan foto/musik | **Cloudflare R2** (S3-compatible) lewat `IPhotoStorage` | Tanpa biaya egress, CDN bawaan, gratis untuk skala undangan. Disk PaaS bersifat sementara, jadi foto tidak boleh disimpan di sana. Provider `Local` disediakan untuk pengembangan. Bisa diganti ke AWS S3/Backblaze/MinIO tanpa ubah kode (hanya konfigurasi). |
+| Auth admin | JWT Bearer, kebijakan `Admin`, hash sandi BCrypt | Sederhana untuk SPA + API terpisah domain. Token disimpan di `sessionStorage` (hilang saat tab ditutup). |
+| Personalisasi tamu | `?g=<token>` (tautan personal dari CMS) dan `?to=Nama+Tamu` (tautan umum) | `g` diambil dari server sehingga nama dan kuota tamu tidak bisa dipalsukan; `to` untuk tautan massal. |
+| Skema database | `EnsureCreated` untuk memulai cepat, `Migrate` untuk produksi | Lihat bagian 6. |
+| Styling | CSS biasa dengan design token | Tanpa dependensi UI tambahan; ganti warna/font di `:root`. |
+
+### Perlindungan spam dan penyalahgunaan
+- Rate limiting bawaan ASP.NET: login 5/menit/IP, kirim RSVP 8 per 10 menit/IP, unggah 60/menit, global 240/menit.
+- Honeypot pada form RSVP (field `website` tersembunyi), validasi panjang dan format di server, RSVP di-upsert (tidak menumpuk duplikat), ucapan identik dari nama yang sama diabaikan.
+- Moderasi ucapan: tampil langsung (default) atau menunggu persetujuan (`Moderation__AutoApproveWishes=false`). Admin dapat menyembunyikan/menghapus.
+- Unggahan diverifikasi lewat magic bytes (bukan ekstensi/Content-Type), ukuran dibatasi (8 MB gambar, 10 MB MP3), nama file diacak, SVG ditolak.
+- URL dari admin divalidasi hanya `http(s)` (atau path `/uploads/…`), mencegah `javascript:` pada tautan; frontend menyaring ulang sebelum merender `href`.
+- CSV ekspor dilindungi dari formula injection. Header keamanan dasar dan HSTS di produksi. Pesan login sama untuk email salah maupun sandi salah.
+
+---
+
+## 2. Struktur folder
+
+```
+wedding-invitation/
+├─ README.md
+├─ docker-compose.yml              # PostgreSQL untuk lokal
+├─ docs/API.md                     # Dokumentasi endpoint
+├─ backend/
+│  ├─ .env.example                 # Contoh environment (tanpa rahasia)
+│  ├─ Dockerfile
+│  ├─ schema.sql                   # Skema PostgreSQL referensi
+│  ├─ WeddingApi/
+│  │  ├─ Program.cs                # DI, JWT, CORS, rate limit, pipeline
+│  │  ├─ appsettings*.json
+│  │  ├─ Models/Entities.cs
+│  │  ├─ Data/{AppDbContext,SeedData}.cs
+│  │  ├─ Dtos/Dtos.cs              # Kontrak API + validasi
+│  │  ├─ Services/{Helpers,TokenService,PhotoStorage}.cs
+│  │  └─ Controllers/              # Public, Auth, AdminContent, AdminMedia, AdminGuests(+Responses)
+│  └─ WeddingApi.Tests/            # xUnit
+└─ frontend/
+   ├─ package.json  vite.config.js  vercel.json  .env.example  index.html
+   └─ src/
+      ├─ main.jsx  App.jsx
+      ├─ lib/{api,auth,format,image,sample}.js(x)  (+ format.test.js)
+      ├─ hooks/hooks.js            # useAsync, useCountdown, useMusic, useReveal
+      ├─ components/invitation/    # Cover, Sections, RsvpSection, Chrome
+      ├─ components/admin/         # ui, ResourceManager
+      ├─ pages/InvitationPage.jsx
+      ├─ pages/admin/              # AdminApp, Login, Dashboard, Settings, Content, Gallery, Guests, Responses, Account
+      └─ styles/{invitation,admin}.css
+```
+
+---
+
+## 3. Skema database
+
+Ringkasan relasi (DDL lengkap di `backend/schema.sql`):
+
+```
+admin_users(Id, Email*, PasswordHash)
+wedding_settings(Id=1, nama/foto/teks mempelai, musik, zona waktu)
+events(Id, Title, EventDate, StartTime, EndTime?, VenueName, Address, MapUrl?, SortOrder)
+story_items(Id, Title, DateLabel, Body, SortOrder)
+photos(Id, Url, StorageKey, Caption?, SortOrder)
+gift_accounts(Id, Bank, AccountNumber, AccountHolder, SortOrder)
+guests(Id, Name, Slug*, Phone?, Group?, MaxGuests)
+rsvps(Id, GuestId? → guests [unik, CASCADE], Name, Attending, GuestCount)
+wishes(Id, GuestId? → guests [SET NULL], Name, Message, Status[Pending|Approved|Hidden])
+```
+
+Tanggal acara disimpan sebagai tanggal + jam lokal, ditambah `UtcOffsetMinutes` pada pengaturan (WIB = 420). API menghitung `startsAtUtc` untuk hitung mundur dan tautan kalender, sehingga tampilan jam tidak bergantung zona waktu perangkat tamu.
+
+---
+
+## 4. Menjalankan secara lokal
+
+Prasyarat: **.NET SDK 10**, **Node.js 20+** (disarankan 22), **Docker** (untuk PostgreSQL).
+
+### Opsi cepat: lihat tampilan tanpa backend
+```bash
+cd frontend
+npm install
+echo "VITE_USE_SAMPLE=true" > .env.local
+npm run dev          # http://localhost:5173/?to=Deni+Uty
+```
+Mode ini memakai data contoh bawaan (`src/lib/sample.js`); RSVP/ucapan hanya tersimpan di memori. Halaman admin memerlukan backend.
+
+### Penuh: frontend + backend
+```bash
+# 1. Database
+docker compose up -d
+
+# 2. Backend (terminal 1)
+cd backend/WeddingApi
+dotnet run --urls http://localhost:5080
+#   Development memakai kredensial lokal di appsettings.Development.json:
+#   admin@example.com / ganti-password-ini-123  (ubah di file itu atau lewat env Seed__AdminPassword)
+#   Dokumentasi interaktif: http://localhost:5080/scalar
+
+# 3. Frontend (terminal 2)
+cd frontend
+npm install
+cp .env.example .env.local        # VITE_API_URL=http://localhost:5080
+npm run dev
+```
+- Undangan: `http://localhost:5173/?to=Deni+Uty`
+- Tautan personal tamu contoh: lihat log backend ("Tautan tamu contoh: /?g=…") atau menu **Tamu & Tautan** di CMS.
+- CMS: `http://localhost:5173/admin`
+
+Saat pertama dijalankan, backend membuat tabel, admin awal, dan data contoh (`Seed__SampleData=true`).
+
+---
+
+## 5. Pengujian
+
+```bash
+# Backend (xUnit): slug acak, deteksi tipe file, konversi zona waktu acara, validasi URL, konversi connection string
+cd backend && dotnet test
+
+# Frontend (Vitest): format tanggal/jam, sanitasi nama tamu, URL aman, hitung mundur, tautan kalender/WhatsApp
+cd frontend && npm test
+```
+Belum ada tes integrasi API maupun e2e. Kandidat berikutnya: `WebApplicationFactory<Program>` dengan PostgreSQL via Testcontainers (kelas `Program` sudah dibuat `partial` untuk itu) dan Playwright untuk alur RSVP.
+
+Checklist uji manual yang disarankan: buka `/?to=…` dan `/?g=…`; tombol Buka Undangan menyalakan musik; kirim RSVP hadir/tidak hadir; kirim >8 RSVP dalam 10 menit (harus kena 429); ucapan muncul/tersembunyi sesuai moderasi; unggah JPG, PNG, dan file `.exe` yang diganti nama `.jpg` (harus ditolak); login salah 6 kali (429); tampilan di lebar 360 px dan ≥1280 px.
+
+---
+
+## 6. Database: EnsureCreated vs Migrasi
+
+Default `Database__Mode=EnsureCreated` membuat tabel otomatis bila belum ada, praktis untuk memulai. Untuk produksi jangka panjang gunakan migrasi EF agar perubahan skema terlacak:
+
+```bash
+dotnet tool install --global dotnet-ef
+cd backend/WeddingApi
+dotnet ef migrations add Initial
+# set Database__Mode=Migrate pada environment
+```
+Bila database sudah dibuat oleh `EnsureCreated`, kosongkan dulu (atau buat database baru) sebelum beralih ke `Migrate`, karena keduanya tidak boleh dipakai bergantian pada database yang sama.
+
+---
+
+## 7. Deployment
+
+Urutan yang disarankan: database → penyimpanan foto → backend → frontend → perbarui CORS.
+
+### a. PostgreSQL (contoh: Neon)
+Buat project, salin connection string `postgres://…`. Backend menerima format URL ini langsung (`ConnectionStrings__Default`).
+
+### b. Cloudflare R2
+1. Buat bucket, aktifkan akses publik (domain `r2.dev` atau domain kustom) → itu `Storage__S3__PublicBaseUrl`.
+2. Buat API token (Object Read & Write) → `AccessKey` dan `SecretKey`.
+3. `Storage__S3__ServiceUrl` = `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+
+### c. Backend .NET (Docker)
+`backend/Dockerfile` siap dipakai di Render, Railway, Fly.io, Azure Container Apps/App Service, dll. Contoh di Render: Web Service → *Docker*, root directory `backend`, port otomatis dari `PORT`.
+
+Isi environment variable sesuai `backend/.env.example`. Minimum:
+```
+ASPNETCORE_ENVIRONMENT=Production
+ConnectionStrings__Default=postgres://…
+Jwt__Key=<openssl rand -base64 48>
+Cors__AllowedOrigins__0=https://<domain-frontend>
+Seed__AdminEmail=<email Anda>
+Seed__AdminPassword=<sandi kuat ≥10 karakter>
+Storage__Provider=S3  (+ Storage__S3__*)
+```
+Cek `https://<api>/health`. Setelah login pertama, ganti sandi di menu **Akun** lalu kosongkan `Seed__AdminPassword`. Backend menolak start di Production bila `Jwt__Key` masih kunci contoh atau kurang dari 32 karakter.
+
+Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.dll` di host mana pun yang mendukung .NET 10 (Azure App Service, VPS + Nginx, dsb.).
+
+### d. Frontend ke Vercel
+1. Import repositori di Vercel, **Root Directory = `frontend`** (Framework: Vite terdeteksi otomatis; `vercel.json` sudah memuat rewrite SPA agar `/admin` dan `/?g=…` tidak 404 saat di-refresh).
+2. Environment Variable: `VITE_API_URL=https://<url-backend>` (tanpa garis miring akhir). Jangan set `VITE_USE_SAMPLE`.
+3. Deploy, lalu tambahkan URL Vercel ke `Cors__AllowedOrigins__0` di backend dan restart backend.
+4. Opsional: domain kustom di Vercel; tambahkan juga ke daftar CORS.
+
+---
+
+## 8. Yang perlu dikonfigurasi sebelum dipakai
+
+- [ ] Ganti `Jwt__Key`, sandi admin awal, dan kredensial database/R2 lewat environment (jangan commit).
+- [ ] Isi data asli lewat CMS: mempelai, teks, acara (tanggal, jam, peta), cerita, foto, rekening, musik. Set `Seed__SampleData=false` bila ingin database kosong sejak awal.
+- [ ] Ubah tag `og:title`/`og:description` di `frontend/index.html` agar pratinjau tautan WhatsApp memuat nama pasangan Anda.
+- [ ] Pastikan Anda berhak memakai lagu yang diunggah sebagai musik latar.
+- [ ] Putuskan moderasi ucapan (`Moderation__AutoApproveWishes`).
+- [ ] Atur zona waktu acara (WIB/WITA/WIT) di **Mempelai & Teks**.
+- [ ] Sebelum produksi, pertimbangkan beralih ke migrasi EF (bagian 6).
+
+## 9. Asumsi dan keterbatasan
+
+- Satu undangan per instalasi (tabel pengaturan satu baris, satu pasangan). Multi-undangan/multi-tenant tidak termasuk.
+- Satu peran admin; belum ada pengelolaan banyak admin atau pemulihan sandi via email.
+- Token admin di `sessionStorage` rentan jika ada celah XSS; alternatifnya cookie `httpOnly` + proteksi CSRF, yang butuh domain frontend/API satu situs. Frontend mengeluarkan konten pengguna hanya lewat React (otomatis di-escape) dan tidak memakai `dangerouslySetInnerHTML`.
+- Pembatas laju bersifat per instans (memori). Bila backend dijalankan lebih dari satu instans, gunakan pembatas terdistribusi atau batasi di CDN/WAF.
+- `ForwardedHeaders` mempercayai semua proxy agar IP klien benar di balik PaaS; persempit jika host Anda mendukungnya.
+- Pratinjau tautan (Open Graph) bersifat statis karena frontend adalah SPA. Pratinjau dinamis per tamu butuh fungsi server di Vercel.
+- Undangan bukan rahasia kriptografis: `?to=` hanya menampilkan nama di layar, dan siapa pun yang memegang tautan personal (`?g=`) dapat membukanya. Token `g` tidak bisa ditebak; gunakan **Tautan baru** di CMS bila sebuah tautan bocor.
+- Versi paket NuGet memakai rentang mengambang (`10.*`, `4.*`, `2.*`) karena belum diverifikasi di sini; kunci versi setelah build pertama berhasil.
+- Antarmuka berbahasa Indonesia; belum ada i18n.
+
+## 10. Lanjutan yang bisa diminta
+
+Bagian yang sengaja belum dibuat agar isi tetap fokus: (1) migrasi EF awal + CI GitHub Actions, (2) tes integrasi API dan e2e Playwright, (3) pratinjau Open Graph dinamis per tamu lewat Vercel function, (4) multi-admin dengan peran, (5) tema warna yang bisa dipilih dari CMS.

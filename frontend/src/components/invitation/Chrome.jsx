@@ -1,0 +1,77 @@
+import { useActiveSection } from '../../hooks/hooks.js';
+
+export function Ornament() {
+  return (
+    <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">
+      <path d="M4 12h84M132 12h84" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity=".5" />
+      <path d="M110 4c-6 5-14 6-14 11 0 3 3 5 6 5 4 0 6-3 8-6 2 3 4 6 8 6 3 0 6-2 6-5 0-5-8-6-14-11z"
+        fill="currentColor" opacity=".85" />
+    </svg>
+  );
+}
+
+export function SectionTitle({ eyebrow, children }) {
+  return (
+    <header className="sec-title" data-reveal>
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <h2 className="script">{children}</h2>
+      <Ornament />
+    </header>
+  );
+}
+
+export function MusicButton({ music }) {
+  if (!music.available) return null;
+  return (
+    <button
+      type="button"
+      className={`music-btn${music.playing ? ' on' : ''}`}
+      onClick={music.toggle}
+      aria-pressed={music.playing}
+      aria-label={music.playing ? 'Jeda musik latar' : 'Putar musik latar'}
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {music.playing ? (
+          <>
+            <path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" />
+          </>
+        ) : (
+          <>
+            <path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" />
+            <path d="M3 3l18 18" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}
+
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  couple: 'M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z',
+  event: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
+  gallery: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',
+  rsvp: 'M4 5h16v11H9l-5 4z',
+};
+
+export function BottomNav({ items, visible }) {
+  const active = useActiveSection(items.map((i) => i.id), visible);
+  if (!visible) return null;
+  return (
+    <nav className="bottom-nav" aria-label="Navigasi bagian undangan">
+      {items.map((i) => (
+        <a key={i.id} href={`#${i.id}`} className={active === i.id ? 'active' : ''}
+          aria-current={active === i.id ? 'true' : undefined}
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={ICONS[i.icon]} />
+          </svg>
+          <span>{i.label}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
