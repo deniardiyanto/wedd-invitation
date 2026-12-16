@@ -23,6 +23,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantScope sc
     public DbSet<Rsvp> Rsvps => Set<Rsvp>();
     public DbSet<Wish> Wishes => Set<Wish>();
 
+    public DbSet<Template> Templates => Set<Template>();
+    public DbSet<TemplateVersion> TemplateVersions => Set<TemplateVersion>();
+    public DbSet<Theme> Themes => Set<Theme>();
+    public DbSet<InvitationDesign> Designs => Set<InvitationDesign>();
+    public DbSet<InvitationPublication> Publications => Set<InvitationPublication>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // ---------- Platform ----------
@@ -159,6 +165,55 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantScope sc
             e.HasOne(x => x.Guest).WithMany().HasForeignKey(x => x.GuestId).OnDelete(DeleteBehavior.SetNull);
         });
         InvitationChild<Wish>(b);
+
+        // ---------- Katalog (global) ----------
+        b.Entity<Template>(e =>
+        {
+            e.ToTable("templates");
+            e.Property(x => x.Key).HasMaxLength(40);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Description).HasMaxLength(400);
+            e.Property(x => x.DefaultThemeKey).HasMaxLength(40);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasMany(x => x.Versions).WithOne(v => v.Template).HasForeignKey(v => v.TemplateId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<TemplateVersion>(e =>
+        {
+            e.ToTable("template_versions");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.ChangeNotes).HasMaxLength(300);
+            e.HasIndex(x => new { x.TemplateId, x.Number }).IsUnique();
+        });
+        b.Entity<Theme>(e =>
+        {
+            e.ToTable("themes");
+            e.Property(x => x.Key).HasMaxLength(40);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Description).HasMaxLength(400);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.Key).IsUnique();
+        });
+
+        // ---------- Desain & terbit per undangan ----------
+        b.Entity<InvitationDesign>(e =>
+        {
+            e.ToTable("invitation_designs");
+            e.HasIndex(x => x.InvitationId).IsUnique();
+            e.HasOne(x => x.TemplateVersion).WithMany().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Theme).WithMany().HasForeignKey(x => x.ThemeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        InvitationChild<InvitationDesign>(b);
+
+        b.Entity<InvitationPublication>(e =>
+        {
+            e.ToTable("invitation_publications");
+            e.Property(x => x.ContentHash).HasMaxLength(64);
+            e.Property(x => x.TemplateKey).HasMaxLength(40);
+            e.Property(x => x.ThemeKey).HasMaxLength(40);
+            e.HasIndex(x => new { x.InvitationId, x.Number }).IsUnique();
+        });
+        InvitationChild<InvitationPublication>(b);
     }
 
     /// <summary>Hanya baris milik tenant aktif yang terlihat; Bypass membuka semuanya (publik/platform/seed).</summary>

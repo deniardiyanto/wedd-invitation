@@ -9,6 +9,7 @@ public static class SeedData
 {
     public static async Task RunAsync(AppDbContext db, IConfiguration config, ILogger logger)
     {
+        await CatalogSeed.RunAsync(db, logger);
         await SeedSuperAdminAsync(db, config, logger);
         if (config.GetValue("Seed:SampleData", false)) await SeedDemoAsync(db, config, logger);
     }
@@ -103,6 +104,12 @@ public static class SeedData
             new Wish { TenantId = t, InvitationId = i, Name = "Sahabat Lama", Message = "Selamat menempuh hidup baru! Semoga selalu bahagia dan saling menguatkan.", Status = WishStatus.Approved },
             new Wish { TenantId = t, InvitationId = i, Name = "Keluarga Besar", Message = "Barakallah untuk kalian berdua. Ditunggu kabar bahagianya setiap hari.", Status = WishStatus.Approved });
 
+        await db.SaveChangesAsync();
+
+        // Demo diterbitkan lewat jalur yang sama dengan produksi: halaman publik membaca snapshot.
+        var design = new DesignService(db);
+        await design.EnsureDesignAsync(i, t, CancellationToken.None);
+        await design.PublishAsync(inv, null, CancellationToken.None);
         await db.SaveChangesAsync();
         logger.LogInformation("Tenant demo dibuat (login: {Email}). Undangan: /i/laras-bima, tautan tamu contoh: /i/laras-bima?g={Slug}", email, demoGuest.Slug);
     }

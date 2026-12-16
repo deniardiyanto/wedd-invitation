@@ -67,7 +67,7 @@ function Wishes({ slug, refreshKey }) {
   );
 }
 
-export default function RsvpSection({ slug, guest, guestName, token }) {
+export default function RsvpSection({ slug, guest, guestName, token, title, showWishes = true, preview = false }) {
   const maxGuests = guest?.maxGuests ?? 5;
   const [values, setValues] = useState({
     name: guestName && guestName !== 'Tamu Undangan' ? guestName : '',
@@ -90,6 +90,7 @@ export default function RsvpSection({ slug, guest, guestName, token }) {
     e.preventDefault();
     setTouched(true);
     if (Object.keys(errors).length) return;
+    if (preview) { setResult({ ok: true, text: 'Pratinjau: formulir ini tidak mengirim data sungguhan.' }); return; }
     setSubmitting(true);
     setResult(null);
     try {
@@ -123,7 +124,7 @@ export default function RsvpSection({ slug, guest, guestName, token }) {
 
   return (
     <section id="rsvp" className="sec rsvp">
-      <SectionTitle eyebrow="RSVP & Wishes">Konfirmasi &amp; Ucapan</SectionTitle>
+      <SectionTitle eyebrow="RSVP & Wishes">{title || 'Konfirmasi & Ucapan'}</SectionTitle>
       <p className="lead" data-reveal>
         Silakan konfirmasi kehadiran dan tinggalkan ucapan atau doa untuk kami.
         {guest?.responded && ' Anda sudah pernah mengisi; kirim lagi untuk memperbarui.'}
@@ -180,7 +181,9 @@ export default function RsvpSection({ slug, guest, guestName, token }) {
         {result && <p className={result.ok ? 'form-ok' : 'form-error'} role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
       </form>
 
-      <Wishes slug={slug} refreshKey={refreshKey} />
+      {showWishes && (preview
+        ? <div className="wishes"><h3>Ucapan &amp; Doa</h3><p className="muted">Daftar ucapan tamu tampil di sini setelah undangan diterbitkan.</p></div>
+        : <Wishes slug={slug} refreshKey={refreshKey} />)}
     </section>
   );
 }

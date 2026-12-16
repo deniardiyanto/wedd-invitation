@@ -9,7 +9,7 @@ namespace WeddingApi.Controllers;
 
 /// <summary>Daftar dan siklus hidup undangan milik tenant aktif (draft → terbit → nonaktif → arsip).</summary>
 [Route("api/app/invitations")]
-public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditService audit, IConfiguration config)
+public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditService audit, IConfiguration config, DesignService design)
     : TenantControllerBase(db, scope)
 {
     private static readonly Dictionary<InvitationStatus, InvitationStatus[]> Transitions = new()
@@ -22,6 +22,14 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
 
     private static InvitationDetailDto ToDetail(Invitation i) => new(
         i.Id, i.Slug, i.Title, i.Status, i.AutoApproveWishes, $"/i/{i.Slug}", i.CreatedAt, i.UpdatedAt, i.PublishedAt);
+
+    private async Task<InvitationDetailDto> DetailAsync(Invitation i, CancellationToken ct)
+    {
+        var (number, unpublished) = await design.StatusAsync(i, ct);
+        return ToDetail(i) with { PublishedNumber = number, HasUnpublishedChanges = unpublished };
+    }
+
+    private int? UserId => int.TryParse(User.FindFirst("sub")?.Value, out var id) ? id : null;
 
     [HttpGet]
     public async Task<IReadOnlyList<InvitationSummaryDto>> List(CancellationToken ct) =>
@@ -36,7 +44,7 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
     public async Task<ActionResult<InvitationDetailDto>> Get(int id, CancellationToken ct)
     {
         var inv = await Db.Invitations.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
-        return inv is null ? Fail(404, "Undangan tidak ditemukan.") : ToDetail(inv);
+        return inv is null ? Fail(404, "Undangan tidak ditemukan.") : await DetailAsync(inv, ct);
     }
 
     [HttpPost]
@@ -117,7 +125,7 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
         {
             return SlugError("Alamat sudah dipakai. Pilih yang lain.");
         }
-        return ToDetail(inv);
+        return await DetailAsync(inv, ct);
     }
 
     /// <summary>Terbitkan, nonaktifkan, arsipkan, atau pulihkan ke draft.</summary>
@@ -128,7 +136,7 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
         if (inv is null) return Fail(404, "Undangan tidak ditemukan.");
 
         var target = input.Status!.Value;
-        if (target == inv.Status) return ToDetail(inv);
+        if (target == inv.Status) return await DetailAsync(inv, ct);
         if (!Transitions[inv.Status].Contains(target))
             return Fail(409, $"Status tidak dapat diubah dari {inv.Status} ke {target}.");
 
@@ -145,14 +153,32 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
                 ModelState.AddModelError("status", string.Join(" ", problems));
                 return ValidationProblem(ModelState);
             }
-            inv.PublishedAt ??= DateTime.UtcNow;
+            // Membekukan isi + desain saat ini sebagai versi tayang (snapshot).
+            try { await design.PublishAsync(inv, UserId, ct); }
+            catch (CatalogEmptyException e) { return Fail(409, e.Message); }
         }
 
         audit.Log("invitation.status", nameof(Invitation), inv.Id, $"{inv.Status} -> {target}");
         inv.Status = target;
         inv.UpdatedAt = DateTime.UtcNow;
         await Db.SaveChangesAsync(ct);
-        return ToDetail(inv);
+        return await DetailAsync(inv, ct);
+    }
+
+    /// <summary>Terbitkan ulang: snapshot baru dari draft saat ini. Hanya untuk undangan yang sedang terbit.</summary>
+    [HttpPost("{id:int}/publish")]
+    public async Task<ActionResult<InvitationDetailDto>> Republish(int id, CancellationToken ct)
+    {
+        var inv = await Db.Invitations.FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (inv is null) return Fail(404, "Undangan tidak ditemukan.");
+        if (inv.Status != InvitationStatus.Published)
+            return Fail(409, "Hanya undangan yang sedang terbit yang dapat diterbitkan ulang.");
+
+        try { var pub = await design.PublishAsync(inv, UserId, ct); audit.Log("invitation.republish", nameof(Invitation), inv.Id, $"#{pub.Number}"); }
+        catch (CatalogEmptyException e) { return Fail(409, e.Message); }
+        inv.UpdatedAt = DateTime.UtcNow;
+        await Db.SaveChangesAsync(ct);
+        return await DetailAsync(inv, ct);
     }
 
     // Slug unik di seluruh platform, jadi pemeriksaan ini sengaja melewati filter tenant (hanya mengembalikan boolean).

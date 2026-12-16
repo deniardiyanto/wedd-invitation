@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { admin } from '../../lib/api.js';
 import { useAsync } from '../../hooks/hooks.js';
 import { ErrorBox, Field, Loading, Notice, StatusBadge } from '../../components/admin/ui.jsx';
@@ -42,6 +43,17 @@ export default function InvitationOverview() {
     } finally { setBusy(false); }
   };
 
+  const republish = async () => {
+    setBusy(true); setMsg({ kind: 'ok', text: '' });
+    try {
+      await admin.post(`${base}/publish`, {});
+      reload();
+      setMsg({ kind: 'ok', text: 'Perubahan diterbitkan.' });
+    } catch (err) {
+      setMsg({ kind: 'error', text: err.message });
+    } finally { setBusy(false); }
+  };
+
   const save = async (e) => {
     e.preventDefault();
     const er = {};
@@ -74,7 +86,7 @@ export default function InvitationOverview() {
         <h2>Status <StatusBadge status={invitation.status} /></h2>
         <p className="adm-muted">
           {invitation.status === 'Draft' && 'Undangan masih draft dan belum bisa dibuka tamu. Lengkapi nama mempelai dan minimal satu acara, lalu terbitkan.'}
-          {invitation.status === 'Published' && (<>Undangan tayang di <code>{window.location.origin}{invitation.publicPath}</code>. Perubahan isi langsung terlihat tamu.</>)}
+          {invitation.status === 'Published' && (<>Undangan tayang di <code>{window.location.origin}{invitation.publicPath}</code>. Tamu melihat versi terbit #{invitation.publishedNumber}; perubahan baru tampil setelah Anda menerbitkan ulang.</>)}
           {invitation.status === 'Disabled' && 'Undangan dinonaktifkan sementara; tamu melihat “tidak ditemukan”.'}
           {invitation.status === 'Archived' && 'Undangan diarsipkan dan tidak dihitung ke batas undangan aktif.'}
         </p>
@@ -83,6 +95,15 @@ export default function InvitationOverview() {
             <button key={target} type="button" className={`adm-btn ${kind}`} disabled={busy} onClick={() => setStatus(target)}>{label}</button>
           ))}
         </div>
+        {invitation.status === 'Published' && invitation.hasUnpublishedChanges && (
+          <div className="adm-callout">
+            <strong>Ada perubahan yang belum diterbitkan.</strong> Tamu masih melihat versi #{invitation.publishedNumber}.
+            <div className="adm-actions">
+              <button type="button" className="adm-btn primary" disabled={busy} onClick={republish}>Terbitkan perubahan</button>
+              <Link className="adm-btn" to={`/app/invitations/${invitation.id}/preview`}>Pratinjau draft</Link>
+            </div>
+          </div>
+        )}
         <Notice kind={msg.kind}>{msg.text}</Notice>
       </section>
 

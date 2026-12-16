@@ -41,7 +41,11 @@ public class ApiFactory : WebApplicationFactory<Program>
     }
 }
 
-public class TenantIsolationTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[CollectionDefinition("api")]
+public class ApiCollection : ICollectionFixture<ApiFactory>;
+
+[Collection("api")]
+public class TenantIsolationTests(ApiFactory factory)
 {
     private const string Password = "password-panjang-123";
 

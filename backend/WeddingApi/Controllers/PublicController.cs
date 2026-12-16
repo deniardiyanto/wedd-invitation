@@ -40,24 +40,13 @@ public class PublicController(AppDbContext db) : ControllerBase
         var t = await Resolve(slug, ct);
         if (t is null) return NotPublished();
 
-        var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.InvitationId == t.Id, ct);
-        if (settings is null) return NotPublished();
-
-        var events = (await db.Events.AsNoTracking().Where(e => e.InvitationId == t.Id).ToListAsync(ct))
-            .OrderBy(e => e.EventDate).ThenBy(e => e.StartTime)
-            .Select(e => EventMapper.ToDto(e, settings.UtcOffsetMinutes)).ToList();
-
-        var story = await db.Story.AsNoTracking().Where(s => s.InvitationId == t.Id)
-            .OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
-            .Select(s => new StoryDto(s.Id, s.Title, s.DateLabel, s.Body, s.SortOrder)).ToListAsync(ct);
-
-        var photos = await db.Photos.AsNoTracking().Where(p => p.InvitationId == t.Id)
-            .OrderBy(p => p.SortOrder).ThenBy(p => p.Id)
-            .Select(p => new PhotoDto(p.Id, p.Url, p.Caption, p.SortOrder)).ToListAsync(ct);
-
-        var gifts = await db.Gifts.AsNoTracking().Where(x => x.InvitationId == t.Id)
-            .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
-            .Select(x => new GiftDto(x.Id, x.Bank, x.AccountNumber, x.AccountHolder, x.SortOrder)).ToListAsync(ct);
+        // Halaman publik membaca SNAPSHOT terbitan terakhir, bukan draft. Mengedit draft, template, atau tema
+        // tidak mengubah halaman ini sampai customer menerbitkan ulang.
+        var json = await db.Publications.AsNoTracking().Where(p => p.InvitationId == t.Id)
+            .OrderByDescending(p => p.Number).Select(p => p.SnapshotJson).FirstOrDefaultAsync(ct);
+        if (json is null) return NotPublished();
+        var snap = System.Text.Json.JsonSerializer.Deserialize<InvitationSnapshot>(json, DesignRules.Json);
+        if (snap is null) return NotPublished();
 
         GuestPublicDto? guest = null;
         if (IsValidToken(g))
@@ -70,7 +59,7 @@ public class PublicController(AppDbContext db) : ControllerBase
                 .FirstOrDefaultAsync(ct);
         }
 
-        return new InvitationDto(SettingsDto.From(settings), events, story, photos, gifts, guest);
+        return new InvitationDto(snap.Settings, snap.Events, snap.Story, snap.Photos, snap.Gifts, guest, snap.Design);
     }
 
     /// <summary>Ucapan yang sudah disetujui, terbaru lebih dulu.</summary>

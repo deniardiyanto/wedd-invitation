@@ -129,3 +129,23 @@ fieldset.adm-card legend { font: 600 18px var(--serif); padding: 0 6px; }
 .landing h1.script { font-family: var(--script); font-weight: 400; font-size: clamp(44px, 9vw, 72px); color: var(--a-brand); line-height: 1.1; }
 .landing .lead { color: var(--a-muted); font: 400 19px/1.6 var(--serif); margin: 0; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+/* ===== Fase 2: tampilan, katalog ===== */
+.adm-error { color: var(--a-err); font-size: 13px; margin: 6px 0 0; }
+.adm-callout { background: #fff8e6; border-color: #ecd9a4; }
+.adm-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 12px 0; }
+.adm-choice { display: grid; gap: 8px; align-content: start; text-align: left; padding: 14px; border: 1px solid var(--a-line); border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+button.adm-choice { cursor: pointer; }
+.adm-choice.on { border-color: var(--a-brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--a-brand) 25%, transparent); }
+.adm-choice small { font-weight: 400; color: var(--a-muted); }
+.adm-swatches { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid var(--a-line); height: 18px; width: 110px; }
+.adm-swatches i { flex: 1; }
+.adm-colors { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 10px 0 14px; }
+.adm-color { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.adm-color input { width: 38px; height: 30px; padding: 0; border: 1px solid var(--a-line); border-radius: 6px; background: none; }
+.adm-sections { display: grid; gap: 8px; }
+.adm-section-row { border: 1px solid var(--a-line); border-radius: 10px; padding: 10px 12px; background: #fff; display: grid; gap: 8px; }
+.adm-section-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-left: 26px; }
+.adm-section-fields input[type='text'], .adm-section-fields input:not([type]) { flex: 1 1 220px; min-height: 36px; }
+.theme-sample { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; text-align: center; margin: 12px 0; font-family: var(--sans); }
+.theme-sample .script { color: var(--rose-deep); font-size: 40px; margin: 4px 0; }

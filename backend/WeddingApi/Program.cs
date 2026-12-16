@@ -43,6 +43,7 @@ builder.Services.AddScoped<TenantScopeFilter>();
 builder.Services.AddScoped<InvitationScopeFilter>();
 builder.Services.AddScoped<BypassScopeFilter>();
 builder.Services.AddScoped<AuditService>();
+builder.Services.AddScoped<DesignService>();
 
 // ---------- Auth (JWT) ----------
 builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
@@ -145,6 +146,14 @@ using (var scopeHolder = app.Services.CreateScope())
         {
             throw new InvalidOperationException(
                 "Database masih berisi skema lama (sebelum multi-tenant). Hapus database lalu jalankan ulang, " +
+                "mis. untuk Docker lokal: 'docker compose down -v' lalu 'docker compose up -d'.");
+        }
+        // Skema Fase 1 (tanpa katalog template) juga tidak bisa di-upgrade otomatis oleh EnsureCreated.
+        if (db.Database.IsNpgsql() &&
+            await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('public.invitations') IS NOT NULL AND to_regclass('public.templates') IS NULL AS \"Value\"").SingleAsync())
+        {
+            throw new InvalidOperationException(
+                "Database masih berisi skema Fase 1 (tanpa katalog template). Hapus database lalu jalankan ulang, " +
                 "mis. untuk Docker lokal: 'docker compose down -v' lalu 'docker compose up -d'.");
         }
         await db.Database.EnsureCreatedAsync();

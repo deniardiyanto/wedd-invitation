@@ -1,3 +1,4 @@
+using WeddingApi.Services;
 using System.ComponentModel.DataAnnotations;
 using WeddingApi.Models;
 
@@ -226,7 +227,8 @@ public record InvitationSummaryDto(
 
 public record InvitationDetailDto(
     int Id, string Slug, string Title, InvitationStatus Status, bool AutoApproveWishes,
-    string PublicPath, DateTime CreatedAt, DateTime UpdatedAt, DateTime? PublishedAt);
+    string PublicPath, DateTime CreatedAt, DateTime UpdatedAt, DateTime? PublishedAt,
+    int? PublishedNumber = null, bool HasUnpublishedChanges = false);
 
 public class InvitationCreateInput
 {
@@ -286,4 +288,103 @@ public record InvitationDto(
     IReadOnlyList<StoryDto> Story,
     IReadOnlyList<PhotoDto> Photos,
     IReadOnlyList<GiftDto> Gifts,
-    GuestPublicDto? Guest);
+    GuestPublicDto? Guest,
+    PublishedDesignDto Design);
+
+/// <summary>Isi beku yang disimpan saat terbit (tanpa data tamu, yang selalu dibaca langsung).</summary>
+public record InvitationSnapshot(
+    SettingsDto Settings,
+    IReadOnlyList<EventDto> Events,
+    IReadOnlyList<StoryDto> Story,
+    IReadOnlyList<PhotoDto> Photos,
+    IReadOnlyList<GiftDto> Gifts,
+    PublishedDesignDto Design);
+
+// ---------- Desain, katalog, terbit ----------
+
+public record PublishedSectionDto(string Type, string Variant, string? Title, Dictionary<string, bool> Options);
+public record PublishedTemplateDto(string Key, string Name, int Version);
+public record PublishedThemeDto(string Key, string Name, ThemeTokens Tokens);
+/// <summary>Desain final yang dipakai halaman: hanya bagian aktif, berurutan, dengan token tema yang sudah digabung.</summary>
+public record PublishedDesignDto(PublishedTemplateDto Template, PublishedThemeDto Theme, IReadOnlyList<PublishedSectionDto> Sections);
+
+public record CatalogTemplateDto(
+    int Id, string Key, string Name, string Description, bool IsPremium, string DefaultThemeKey,
+    int VersionId, int Version, IReadOnlyList<SectionDef> Sections);
+public record CatalogThemeDto(int Id, string Key, string Name, string Description, bool IsPremium, ThemeTokens Tokens);
+public record CatalogDto(IReadOnlyList<CatalogTemplateDto> Templates, IReadOnlyList<CatalogThemeDto> Themes);
+
+public record SectionConfigDto(string Type, string Variant, bool Required, bool Enabled, string? Title, Dictionary<string, bool> Options);
+
+public record DesignDto(
+    int TemplateId, string TemplateKey, string TemplateName,
+    int TemplateVersionId, int TemplateVersion, int LatestVersionId, int LatestVersion, bool UpdateAvailable,
+    string ThemeKey, Dictionary<string, string> ColorOverrides, IReadOnlyList<SectionConfigDto> Sections,
+    bool TemplateArchived);
+
+public class SectionConfigInput
+{
+    [Required, StringLength(20)] public string Type { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    [StringLength(60)] public string? Title { get; set; }
+    public Dictionary<string, bool> Options { get; set; } = [];
+}
+
+public class DesignInput
+{
+    /// <summary>Versi template yang dipilih. Bila kosong, tetap di versi sekarang.</summary>
+    public int? TemplateVersionId { get; set; }
+    [Required, StringLength(40)] public string ThemeKey { get; set; } = "";
+    public Dictionary<string, string> ColorOverrides { get; set; } = [];
+    public List<SectionConfigInput> Sections { get; set; } = [];
+}
+
+public record PublicationDto(int Number, DateTime PublishedAt, string TemplateKey, int TemplateVersion, string ThemeKey);
+
+// ---------- Platform: katalog ----------
+
+public record TemplateVersionAdminDto(
+    int Id, int Number, TemplateVersionStatus Status, string? ChangeNotes, DateTime CreatedAt,
+    IReadOnlyList<SectionDef> Sections, int InUseBy);
+public record TemplateAdminDto(
+    int Id, string Key, string Name, string Description, CatalogStatus Status, bool IsPremium, int SortOrder,
+    string DefaultThemeKey, IReadOnlyList<TemplateVersionAdminDto> Versions);
+
+public class TemplateInput
+{
+    [Required, StringLength(40, MinimumLength = 2)] public string Key { get; set; } = "";
+    [Required, StringLength(80, MinimumLength = 2)] public string Name { get; set; } = "";
+    [StringLength(400)] public string Description { get; set; } = "";
+    public bool IsPremium { get; set; }
+    [Range(0, 1000)] public int SortOrder { get; set; }
+    [Required, StringLength(40)] public string DefaultThemeKey { get; set; } = "";
+    public CatalogStatus Status { get; set; } = CatalogStatus.Active;
+    /// <summary>Hanya dipakai saat membuat template baru: isi versi 1.</summary>
+    public List<SectionDef>? Sections { get; set; }
+}
+
+public class TemplateVersionInput
+{
+    [StringLength(300)] public string? ChangeNotes { get; set; }
+    [Required] public List<SectionDef> Sections { get; set; } = [];
+}
+
+public class TemplateVersionStatusInput
+{
+    [Required] public TemplateVersionStatus? Status { get; set; }
+}
+
+public record ThemeAdminDto(
+    int Id, string Key, string Name, string Description, CatalogStatus Status, bool IsPremium, int SortOrder,
+    ThemeTokens Tokens, int InUseBy);
+
+public class ThemeInput
+{
+    [Required, StringLength(40, MinimumLength = 2)] public string Key { get; set; } = "";
+    [Required, StringLength(80, MinimumLength = 2)] public string Name { get; set; } = "";
+    [StringLength(400)] public string Description { get; set; } = "";
+    public bool IsPremium { get; set; }
+    [Range(0, 1000)] public int SortOrder { get; set; }
+    public CatalogStatus Status { get; set; } = CatalogStatus.Active;
+    [Required] public ThemeTokens Tokens { get; set; } = null!;
+}

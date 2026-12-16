@@ -1,12 +1,12 @@
 # Platform Undangan Pernikahan Online — multi-tenant (React 19 + .NET Web API)
 
-Aplikasi undangan pernikahan digital lengkap: halaman undangan untuk tamu (cover, nama tamu personal, mempelai, cerita, acara + hitung mundur, galeri, hadiah, RSVP, ucapan & doa, musik latar) dan CMS. **Fase 1 (fondasi multi-tenant)**: banyak customer, masing-masing dengan banyak undangan di `/i/{slug}`, plus panel Super Admin; data antar-tenant dipisahkan di backend dan diuji.
+Aplikasi undangan pernikahan digital lengkap: halaman undangan untuk tamu (cover, nama tamu personal, mempelai, cerita, acara + hitung mundur, galeri, hadiah, RSVP, ucapan & doa, musik latar) dan CMS. **Fase 1 (fondasi multi-tenant) + Fase 2 (katalog template/tema, versi terbit)**: banyak customer, masing-masing dengan banyak undangan di `/i/{slug}`, plus panel Super Admin; data antar-tenant dipisahkan di backend dan diuji.
 
 Desain dan teks orisinal. Alur pengalaman mengikuti referensi (cover → hero → mempelai → acara → galeri → hadiah → RSVP/ucapan → penutup), tanpa menyalin kode, teks, atau aset situs referensi. Semua nama, foto, rekening, dan teks di data contoh bersifat fiktif.
 
-> **Status verifikasi.** Lingkungan tempat kode ini ditulis tidak memiliki .NET SDK dan tidak bisa mengunduh paket, jadi **kode backend Fase 1 dan seluruh tes C# belum pernah dikompilasi/dijalankan di sini**, dan frontend belum di-build. Yang sudah diperiksa: sintaks seluruh JS/JSX (0 galat), impor relatif dan ekspor, JSON konfigurasi, dan 8 tes `format.js`. Pemeriksaan pertama yang sebenarnya adalah `dotnet test` dan `npm run build` (bagian 5). Bila ada galat kompilasi kecil, kirimkan pesan galatnya.
+> **Status verifikasi.** Lingkungan tempat kode ini ditulis tidak memiliki .NET SDK dan tidak bisa mengunduh paket, jadi **kode backend Fase 1–2 dan seluruh tes C# belum pernah dikompilasi/dijalankan di sini**, dan frontend belum di-build. Yang sudah diperiksa: sintaks seluruh JS/JSX (0 galat), impor relatif dan ekspor, JSON konfigurasi, dan 8 tes `format.js`. Pemeriksaan pertama yang sebenarnya adalah `dotnet test` dan `npm run build` (bagian 5). Bila ada galat kompilasi kecil, kirimkan pesan galatnya.
 
-## 0. Fase 1: apa yang baru
+## 0. Fase 1 dan 2: apa yang ada
 
 - **Peran**: `SuperAdmin` (pengelola platform) dan `CustomerAdmin` (pemilik tenant). Pendaftaran mandiri di `/register`.
 - **Multi-undangan**: satu tenant punya banyak undangan; alamat publik `/i/{slug}` (+ `?to=Nama` atau `?g=token`).
@@ -14,9 +14,20 @@ Desain dan teks orisinal. Alur pengalaman mengikuti referensi (cover → hero �
 - **Isolasi tenant berlapis** (bagian 1a), diuji di `TenantScopeTests` (level EF) dan `TenantIsolationTests` (level HTTP).
 - **Panel Super Admin** `/platform`: ringkasan, daftar tenant (tangguhkan/aktifkan), log audit.
 - **Batas sementara** dari konfigurasi (`Limits__*`) sampai ada Paket (Fase 3).
-- **Belum ada**: katalog template/tema + versi terbit (Fase 2); paket, pembayaran, laporan, domain khusus (Fase 3).
+- **Belum ada**: paket, pembayaran, laporan, domain khusus (Fase 3).
 
-> **Database lama tidak kompatibel.** Skema berubah total. Bila Anda sudah menjalankan versi sebelumnya: `docker compose down -v && docker compose up -d` lalu jalankan ulang backend (backend akan berhenti dengan pesan jelas jika menemukan skema lama).
+### Fase 2: template, tema, versi terbit
+
+- **Template** menentukan *susunan dan jenis bagian* (hero, kutipan, mempelai, cerita, acara, galeri, hadiah, RSVP, penutup) beserta *varian* tiap bagian (mis. hero `overlay|split|minimal`). **Tema** menentukan *tampilan*: warna, huruf, sudut, bentuk tombol, ornamen. Seed awal (orisinal): template Classic, Floral, Modern Minimal, Traditional dan 6 tema.
+- **Tanpa kode bebas**: template dan tema hanyalah data (JSON) yang divalidasi dengan daftar putih (`Services/DesignRules.cs`): jenis bagian + varian, warna `#RRGGBB`, font dari daftar, enum. Frontend memetakan `type`+`variant` ke komponen bawaan dan token ke variabel CSS (`lib/theme.js`), dan mengabaikan nilai di luar daftar putih. Tidak ada HTML/CSS/JS dari data.
+- **Versi template tidak bisa diubah**: perubahan = versi baru. Undangan tetap di versi yang dicatat sampai customer memilih *Pilih versi terbaru* lalu menerbitkan ulang. Menarik versi / mengarsipkan template hanya menyembunyikannya dari pilihan baru.
+- **Draft vs terbit**: customer mengedit *draft*. Saat menerbitkan, backend membuat **snapshot beku** (isi + desain final + token tema) di `invitation_publications`; halaman publik hanya membaca snapshot terbaru. Mengedit draft, template, atau tema tidak mengubah undangan yang tayang sampai **Terbitkan perubahan**. Hash isi dipakai untuk menandai "ada perubahan yang belum diterbitkan". 20 terbitan terakhir disimpan.
+- **Customer**: tab **Tampilan** (pilih template dengan pratinjau, tema, penimpaan warna, aktif/nonaktif + judul + opsi per bagian), **Pratinjau draft** (`/app/invitations/{id}/preview`), pratinjau katalog publik (`/preview/template/{key}`).
+- **Super Admin**: menu **Template** (buat, ubah, arsipkan, versi baru, tarik versi) dan **Tema** (buat, ubah, arsipkan, pratinjau langsung).
+- Yang tetap dibaca langsung (bukan snapshot): data tamu dan RSVP/ucapan, moderasi ucapan.
+- Keterbatasan: foto yang dihapus dari galeri sebelum terbit ulang akan rusak di halaman tayang (file sudah terhapus); label premium pada template/tema hanya penanda, belum dibatasi (Fase 3).
+
+> **Database lama tidak kompatibel.** Skema berubah (Fase 2 menambah tabel katalog/desain/terbitan, dan `EnsureCreated` tidak menambah tabel ke database yang sudah ada). Bila Anda sudah menjalankan versi sebelumnya: `docker compose down -v && docker compose up -d` lalu jalankan ulang backend (backend akan berhenti dengan pesan jelas jika menemukan skema lama).
 
 ---
 
@@ -152,7 +163,7 @@ npm run dev
 - Tautan personal tamu contoh: lihat log backend ("Tautan tamu contoh: /?g=…") atau menu **Tamu & Tautan** di CMS.
 - CMS customer: `http://localhost:5173/app` (atau daftar di `/register`) · Super Admin: login lalu otomatis ke `/platform`
 
-Saat pertama dijalankan, backend membuat tabel, Super Admin, tenant demo, dan undangan contoh (`Seed__SampleData=true`).
+Saat pertama dijalankan, backend membuat tabel, katalog awal (4 template, 6 tema), Super Admin, tenant demo, dan undangan contoh yang sudah diterbitkan (`Seed__SampleData=true`).
 
 ---
 
@@ -235,7 +246,7 @@ Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.d
 ## 9. Asumsi dan keterbatasan
 
 - Satu pengguna per tenant (peran Owner); belum ada undangan anggota tim atau pemulihan sandi via email.
-- Perubahan isi pada undangan `Published` langsung tampil di publik; konfigurasi terbit terversi menunggu Fase 2. Draft belum bisa dipratinjau publik.
+- Draft dipratinjau di CMS (butuh login), bukan lewat tautan publik.
 - Batas pemakaian masih konfigurasi global, belum per paket.
 - Token admin di `sessionStorage` rentan jika ada celah XSS; alternatifnya cookie `httpOnly` + proteksi CSRF, yang butuh domain frontend/API satu situs. Frontend mengeluarkan konten pengguna hanya lewat React (otomatis di-escape) dan tidak memakai `dangerouslySetInnerHTML`.
 - Pembatas laju bersifat per instans (memori). Bila backend dijalankan lebih dari satu instans, gunakan pembatas terdistribusi atau batasi di CDN/WAF.
@@ -246,5 +257,7 @@ Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.d
 - Antarmuka berbahasa Indonesia; belum ada i18n.
 
 ## 10. Lanjutan yang bisa diminta
+
+Fase 3 (paket, batas per paket, pembayaran, transaksi, laporan, domain khusus). Selain itu:
 
 Bagian yang sengaja belum dibuat agar isi tetap fokus: (1) migrasi EF awal + CI GitHub Actions, (2) tes integrasi API dan e2e Playwright, (3) pratinjau Open Graph dinamis per tamu lewat Vercel function, (4) multi-admin dengan peran, (5) tema warna yang bisa dipilih dari CMS.

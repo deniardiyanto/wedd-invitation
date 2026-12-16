@@ -6,11 +6,14 @@ import { useAsync } from '../../hooks/hooks.js';
 import '../../styles/admin.css';
 import AdminShell from '../../components/admin/Shell.jsx';
 import AccountPage from '../app/AccountPage.jsx';
+import { TemplatesPage, ThemesPage } from './CatalogPages.jsx';
 import { ErrorBox, fmtDateTime, Loading, Notice, PageHeader, Pager, StatusBadge } from '../../components/admin/ui.jsx';
 
 const LINKS = [
   ['/platform', 'Ringkasan', true],
   ['/platform/tenants', 'Customer'],
+  ['/platform/templates', 'Template'],
+  ['/platform/themes', 'Tema'],
   ['/platform/audit', 'Log aktivitas'],
   ['/platform/account', 'Akun'],
 ];
@@ -28,7 +31,7 @@ function Overview() {
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {cards && <div className="adm-stats">{cards.map(([l, v]) => <div key={l} className="adm-stat"><strong>{v}</strong><span>{l}</span></div>)}</div>}
-      <p className="adm-muted">Paket, transaksi, dan katalog template akan hadir di fase berikutnya.</p>
+      <p className="adm-muted">Paket, transaksi, dan laporan akan hadir di fase berikutnya.</p>
     </>
   );
 }
@@ -139,6 +142,8 @@ export default function PlatformApp() {
         <Route element={<RequireAuth role="SuperAdmin"><Layout /></RequireAuth>}>
           <Route index element={<Overview />} />
           <Route path="tenants" element={<Tenants />} />
+          <Route path="templates" element={<TemplatesPage />} />
+          <Route path="themes" element={<ThemesPage />} />
           <Route path="audit" element={<Audit />} />
           <Route path="account" element={<AccountPage />} />
         </Route>

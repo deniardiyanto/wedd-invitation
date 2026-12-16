@@ -4,6 +4,7 @@ import { useInvitation } from '../../lib/invitationCtx.js';
 
 const TABS = [
   ['', 'Ringkasan', true],
+  ['design', 'Tampilan'],
   ['settings', 'Mempelai & Teks'],
   ['events', 'Acara'],
   ['story', 'Cerita'],

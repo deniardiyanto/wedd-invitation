@@ -8,6 +8,7 @@ const Landing = lazy(() => import('./pages/Landing.jsx'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage.jsx'));
 const CustomerApp = lazy(() => import('./pages/app/CustomerApp.jsx'));
+const TemplatePreviewPage = lazy(() => import('./pages/preview/TemplatePreviewPage.jsx'));
 const PlatformApp = lazy(() => import('./pages/platform/PlatformApp.jsx'));
 
 function NotFound() {
@@ -27,6 +28,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/i/:slug" element={<InvitationPage />} />
+          <Route path="/preview/template/:key" element={<TemplatePreviewPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/app/*" element={<CustomerApp />} />

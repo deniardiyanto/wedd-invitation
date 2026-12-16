@@ -1,6 +1,24 @@
 import { useActiveSection } from '../../hooks/hooks.js';
+import { useDesign } from '../../lib/designCtx.js';
 
 export function Ornament() {
+  const { ornament } = useDesign();
+  if (ornament === 'none') return null;
+  if (ornament === 'line') {
+    return (
+      <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">
+        <path d="M4 12h96M120 12h96" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity=".6" />
+        <path d="M110 6l6 6-6 6-6-6z" fill="currentColor" opacity=".85" />
+      </svg>
+    );
+  }
+  if (ornament === 'dots') {
+    return (
+      <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">
+        <g fill="currentColor"><circle cx="90" cy="12" r="2.5" opacity=".6" /><circle cx="110" cy="12" r="4" /><circle cx="130" cy="12" r="2.5" opacity=".6" /></g>
+      </svg>
+    );
+  }
   return (
     <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">
       <path d="M4 12h84M132 12h84" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity=".5" />

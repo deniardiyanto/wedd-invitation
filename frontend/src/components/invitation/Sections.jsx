@@ -8,11 +8,11 @@ import { Ornament, SectionTitle } from './Chrome.jsx';
 
 // ---------- Hero + kutipan ----------
 
-export function Hero({ settings, firstDate }) {
+export function Hero({ settings, firstDate, variant = 'overlay' }) {
   const photo = assetUrl(settings.coverPhotoUrl);
   return (
-    <section id="home" className="sec hero">
-      {photo && <img className="hero-photo" src={photo} alt={`${settings.brideName} dan ${settings.groomName}`} />}
+    <section id="home" className={`sec hero hero-${variant}`}>
+      {photo && variant !== 'minimal' && <img className="hero-photo" src={photo} alt={`${settings.brideName} dan ${settings.groomName}`} />}
       <div className="hero-card" data-reveal>
         <p className="eyebrow">The Wedding of</p>
         <h1 className="script hero-names">
@@ -55,28 +55,30 @@ function Person({ name, fullName, parents, instagram, photo, side }) {
   );
 }
 
-export function Couple({ settings }) {
+export function Couple({ settings, variant = 'cards', title }) {
   return (
-    <section id="couple" className="sec couple">
-      <SectionTitle eyebrow="We Are Getting Married">Mempelai</SectionTitle>
+    <section id="couple" className={`sec couple couple-${variant}`}>
+      <SectionTitle eyebrow="We Are Getting Married">{title || 'Mempelai'}</SectionTitle>
       {settings.openingText && <p className="lead" data-reveal>{settings.openingText}</p>}
-      <Person side="bride" name={settings.brideName} fullName={settings.brideFullName} parents={settings.brideParents}
-        instagram={settings.brideInstagram} photo={settings.bridePhotoUrl} />
-      <p className="script amp-big" data-reveal>&amp;</p>
-      <Person side="groom" name={settings.groomName} fullName={settings.groomFullName} parents={settings.groomParents}
-        instagram={settings.groomInstagram} photo={settings.groomPhotoUrl} />
+      <div className="couple-people">
+        <Person side="bride" name={settings.brideName} fullName={settings.brideFullName} parents={settings.brideParents}
+          instagram={settings.brideInstagram} photo={settings.bridePhotoUrl} />
+        <p className="script amp-big" data-reveal>&amp;</p>
+        <Person side="groom" name={settings.groomName} fullName={settings.groomFullName} parents={settings.groomParents}
+          instagram={settings.groomInstagram} photo={settings.groomPhotoUrl} />
+      </div>
     </section>
   );
 }
 
 // ---------- Cerita ----------
 
-export function Story({ items }) {
+export function Story({ items, variant = 'timeline', title }) {
   if (!items.length) return null;
   return (
-    <section id="story" className="sec story">
-      <SectionTitle eyebrow="Perjalanan Kami">Cerita Cinta</SectionTitle>
-      <ol className="timeline">
+    <section id="story" className={`sec story story-${variant}`}>
+      <SectionTitle eyebrow="Perjalanan Kami">{title || 'Cerita Cinta'}</SectionTitle>
+      <ol className={variant === 'cards' ? 'story-cards' : 'timeline'}>
         {items.map((s) => (
           <li key={s.id} data-reveal>
             <span className="dot" aria-hidden="true" />
@@ -109,13 +111,15 @@ function Countdown({ target }) {
   );
 }
 
-export function Events({ settings, events }) {
+export function Events({ settings, events, variant = 'cards', title: heading, options = {} }) {
   if (!events.length) return null;
   const title = `${settings.brideName} & ${settings.groomName}`;
+  const showMap = options.showMap !== false;
+  const showCountdown = options.showCountdown !== false;
   return (
-    <section id="events" className="sec events">
-      <SectionTitle eyebrow="Save The Date">Acara</SectionTitle>
-      <div data-reveal><Countdown target={events[0].startsAtUtc} /></div>
+    <section id="events" className={`sec events events-${variant}`}>
+      <SectionTitle eyebrow="Save The Date">{heading || 'Acara'}</SectionTitle>
+      {showCountdown && <div data-reveal><Countdown target={events[0].startsAtUtc} /></div>}
       {settings.inviteText && <p className="lead" data-reveal>{settings.inviteText}</p>}
       <div className="event-list">
         {events.map((e) => {
@@ -128,7 +132,7 @@ export function Events({ settings, events }) {
               <p className="venue">{e.venueName}</p>
               <p className="address">{e.address}</p>
               <div className="actions">
-                {map && <a className="btn btn-sm" href={map} target="_blank" rel="noopener noreferrer">Lihat Peta</a>}
+                {showMap && map && <a className="btn btn-sm" href={map} target="_blank" rel="noopener noreferrer">Lihat Peta</a>}
                 <a className="btn btn-sm btn-ghost" href={googleCalendarUrl(e, title)} target="_blank" rel="noopener noreferrer">
                   Tambah ke Kalender
                 </a>
@@ -185,13 +189,13 @@ function Lightbox({ photos, index, onClose, onChange }) {
   );
 }
 
-export function Gallery({ photos }) {
+export function Gallery({ photos, variant = 'masonry', title }) {
   const [open, setOpen] = useState(null);
   if (!photos.length) return null;
   return (
     <section id="gallery" className="sec gallery">
-      <SectionTitle eyebrow="Momen Kami">Galeri</SectionTitle>
-      <div className="masonry">
+      <SectionTitle eyebrow="Momen Kami">{title || 'Galeri'}</SectionTitle>
+      <div className={`masonry gal-${variant}`}>
         {photos.map((p, i) => (
           <button key={p.id} type="button" className="tile" data-reveal onClick={() => setOpen(i)}
             aria-label={p.caption ? `Buka foto: ${p.caption}` : `Buka foto ${i + 1}`}>
@@ -229,12 +233,12 @@ function CopyButton({ text }) {
   );
 }
 
-export function Gift({ settings, gifts }) {
+export function Gift({ settings, gifts, title }) {
   const [shown, setShown] = useState(false);
   if (!gifts.length) return null;
   return (
     <section id="gift" className="sec gift">
-      <SectionTitle eyebrow="Tanda Kasih">Hadiah Pernikahan</SectionTitle>
+      <SectionTitle eyebrow="Tanda Kasih">{title || 'Hadiah Pernikahan'}</SectionTitle>
       {settings.giftText && <p className="lead" data-reveal>{settings.giftText}</p>}
       <div data-reveal className="center">
         <button type="button" className="btn" aria-expanded={shown} onClick={() => setShown((v) => !v)}>
@@ -259,10 +263,10 @@ export function Gift({ settings, gifts }) {
 
 // ---------- Penutup ----------
 
-export function Closing({ settings }) {
-  const photo = assetUrl(settings.closingPhotoUrl);
+export function Closing({ settings, variant = 'photo' }) {
+  const photo = variant === 'plain' ? '' : assetUrl(settings.closingPhotoUrl);
   return (
-    <section className="sec closing">
+    <section className={`sec closing closing-${variant}`}>
       {photo && <img className="closing-photo" src={photo} alt="" loading="lazy" data-reveal />}
       <div data-reveal>
         {settings.prayerText && (

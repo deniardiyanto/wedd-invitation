@@ -122,6 +122,7 @@ const STATUS = {
   Archived: ['Diarsipkan', ''],
   Active: ['Aktif', 'ok'],
   Suspended: ['Ditangguhkan', 'no'],
+  Retired: ['Ditarik', 'no'],
 };
 
 /** Label status undangan / tenant. */

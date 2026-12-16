@@ -3,6 +3,10 @@ namespace WeddingApi.Models;
 public enum WishStatus { Pending = 0, Approved = 1, Hidden = 2 }
 public enum TenantStatus { Active = 0, Suspended = 1 }
 public enum InvitationStatus { Draft = 0, Published = 1, Disabled = 2, Archived = 3 }
+/// <summary>Status katalog (template/tema). Archived: tidak bisa dipilih baru, undangan lama tetap jalan.</summary>
+public enum CatalogStatus { Active = 0, Archived = 1 }
+/// <summary>Retired: versi tidak bisa dipilih lagi, tetapi undangan yang sudah memakainya tidak terganggu.</summary>
+public enum TemplateVersionStatus { Published = 0, Retired = 1 }
 
 public static class Roles
 {
@@ -223,4 +227,91 @@ public class Wish : IInvitationOwned
     public string Message { get; set; } = "";
     public WishStatus Status { get; set; } = WishStatus.Approved;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Katalog platform (global, dikelola Super Admin; bukan milik tenant) ----------
+
+public class Template
+{
+    public int Id { get; set; }
+    /// <summary>Pengenal stabil, mis. "classic".</summary>
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public CatalogStatus Status { get; set; } = CatalogStatus.Active;
+    /// <summary>Penanda untuk paket (Fase 3). Belum dibatasi.</summary>
+    public bool IsPremium { get; set; }
+    public int SortOrder { get; set; }
+    public string DefaultThemeKey { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public List<TemplateVersion> Versions { get; set; } = [];
+}
+
+/// <summary>Versi template TIDAK BISA diubah setelah dibuat; perubahan = versi baru.</summary>
+public class TemplateVersion
+{
+    public int Id { get; set; }
+    public int TemplateId { get; set; }
+    public Template? Template { get; set; }
+    public int Number { get; set; }
+    public TemplateVersionStatus Status { get; set; } = TemplateVersionStatus.Published;
+    /// <summary>JSON: daftar bagian (type, variant, required, defaultEnabled). Divalidasi oleh DesignRules.</summary>
+    public string DefinitionJson { get; set; } = "{}";
+    public string? ChangeNotes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class Theme
+{
+    public int Id { get; set; }
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public CatalogStatus Status { get; set; } = CatalogStatus.Active;
+    public bool IsPremium { get; set; }
+    public int SortOrder { get; set; }
+    /// <summary>JSON token desain (warna hex, kunci font dari daftar putih, enum). Tidak ada CSS/kode bebas.</summary>
+    public string TokensJson { get; set; } = "{}";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// ---------- Desain & terbit per undangan ----------
+
+/// <summary>Pilihan tampilan DRAFT sebuah undangan (satu baris per undangan).</summary>
+public class InvitationDesign : IInvitationOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
+    public int TemplateVersionId { get; set; }
+    public TemplateVersion? TemplateVersion { get; set; }
+    public int ThemeId { get; set; }
+    public Theme? Theme { get; set; }
+    /// <summary>JSON {"colors":{"accent":"#aabbcc"}} — penimpaan warna terbatas, divalidasi.</summary>
+    public string OverridesJson { get; set; } = "{}";
+    /// <summary>JSON daftar [{type, enabled, title, options}] — pengaturan konten per bagian.</summary>
+    public string SectionsJson { get; set; } = "[]";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// Salinan beku (snapshot) isi + desain saat diterbitkan. Halaman publik hanya membaca snapshot terbaru,
+/// jadi mengedit draft, template, atau tema tidak mengubah undangan yang sedang tayang.
+/// </summary>
+public class InvitationPublication : IInvitationOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int InvitationId { get; set; }
+    public int Number { get; set; }
+    public string SnapshotJson { get; set; } = "{}";
+    public string ContentHash { get; set; } = "";
+    public int TemplateVersionId { get; set; }
+    public int TemplateVersionNumber { get; set; }
+    public string TemplateKey { get; set; } = "";
+    public string ThemeKey { get; set; } = "";
+    public DateTime PublishedAt { get; set; } = DateTime.UtcNow;
+    public int? PublishedByUserId { get; set; }
 }

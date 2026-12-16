@@ -83,6 +83,7 @@ export const publicApi = {
     const q = token ? `?g=${encodeURIComponent(token)}` : '';
     return request(`/api/public/i/${encodeURIComponent(slug)}${q}`, { signal });
   },
+  catalog: (signal) => request('/api/public/catalog', { signal }),
   async wishes(slug, page = 1, pageSize = 10, signal) {
     if (USE_SAMPLE) {
       await delay(150);
