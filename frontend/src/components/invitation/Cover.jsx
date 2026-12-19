@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { assetUrl } from '../../lib/api.js';
 import { dateParts } from '../../lib/format.js';
+import { Ornament } from './Chrome.jsx';
 
 /** Halaman pembuka layar penuh. Tombol "Buka Undangan" adalah gestur pengguna yang memulai musik. */
 export default function Cover({ settings, firstDate, guestName, onOpen }) {
@@ -28,6 +29,7 @@ export default function Cover({ settings, firstDate, guestName, onOpen }) {
       {photo && <img className="cover-bg" src={photo} alt="" />}
       <div className="cover-shade" />
       <div className="cover-inner">
+        <div className="cover-orn"><Ornament /></div>
         <p className="eyebrow light">The Wedding of</p>
         <h1 className="script cover-names">
           {settings.brideName} <span className="amp">&amp;</span> {settings.groomName}

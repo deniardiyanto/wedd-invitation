@@ -8,7 +8,7 @@ export const SECTION_LABELS = {
 };
 
 export const SECTION_VARIANTS = {
-  hero: ['overlay', 'split', 'minimal'],
+  hero: ['overlay', 'split', 'minimal', 'framed'],
   quote: ['centered'],
   couple: ['cards', 'inline'],
   story: ['timeline', 'cards'],
@@ -32,11 +32,13 @@ export const COLOR_LABELS = {
 export const COLOR_KEYS = Object.keys(COLOR_LABELS);
 
 export const FONT_OPTIONS = {
-  heading: [['cormorant', 'Cormorant Garamond'], ['playfair', 'Playfair Display'], ['lora', 'Lora'], ['baskerville', 'Libre Baskerville'], ['inter', 'Inter']],
+  heading: [['cormorant', 'Cormorant Garamond'], ['playfair', 'Playfair Display'], ['lora', 'Lora'], ['baskerville', 'Libre Baskerville'], ['inter', 'Inter'], ['cinzel', 'Cinzel']],
   script: [['pinyon', 'Pinyon Script'], ['greatvibes', 'Great Vibes'], ['dancing', 'Dancing Script'], ['none', 'Tanpa tulisan tangan']],
   body: [['jost', 'Jost'], ['inter', 'Inter'], ['montserrat', 'Montserrat'], ['lora', 'Lora']],
 };
 export const BUTTON_SHAPES = [['pill', 'Pil'], ['rounded', 'Membulat'], ['square', 'Kotak']];
-export const ORNAMENTS = [['floral', 'Bunga'], ['line', 'Garis'], ['dots', 'Titik'], ['none', 'Tanpa ornamen']];
+export const ORNAMENTS = [['floral', 'Bunga'], ['line', 'Garis'], ['dots', 'Titik'], ['gunungan', 'Gunungan (Jawa)'], ['none', 'Tanpa ornamen']];
+export const MOTIONS = [['none', 'Tanpa animasi'], ['fade', 'Memudar'], ['rise', 'Naik perlahan'], ['zoom', 'Zoom halus'], ['blur', 'Fokus (blur ke jelas)']];
+export const COVER_EFFECTS = [['slide', 'Naik ke atas'], ['fade', 'Memudar'], ['split', 'Membelah dari tengah']];
 
 export const defaultOptions = (type) => Object.fromEntries((SECTION_OPTIONS[type] || []).map(([k]) => [k, true]));

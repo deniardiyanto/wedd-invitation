@@ -69,7 +69,7 @@ a { color: inherit; }
     display: flex; position: fixed; inset: 0 calc(50% + var(--col) / 2) 0 0; align-items: center; justify-content: center;
     text-align: center; color: #fff; background:
       linear-gradient(rgba(60, 35, 38, 0.45), rgba(60, 35, 38, 0.55)),
-      var(--side-photo, linear-gradient(160deg, #c98f98, #8e4a55)) center / cover;
+      var(--side-photo, linear-gradient(160deg, var(--rose), var(--rose-deep))) center / cover;
   }
   .side-names { font-size: clamp(48px, 5vw, 84px); margin-top: 10px; }
   .invitation { box-shadow: 0 0 60px rgba(60, 35, 38, 0.18); margin-left: calc(50% - var(--col) / 2); margin-right: auto; }
@@ -88,7 +88,8 @@ a { color: inherit; }
 /* ===== Cover ===== */
 .cover {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #fff; text-align: center;
-  background: linear-gradient(160deg, #c98f98, #8e4a55); transition: transform 0.9s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.9s;
+  background: linear-gradient(160deg, var(--rose), var(--rose-deep));
+  transition: transform 0.9s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.9s, clip-path 0.9s cubic-bezier(0.7, 0, 0.2, 1);
 }
 .cover.leaving { transform: translateY(-100%); opacity: 0.4; }
 .cover-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -306,3 +307,48 @@ a { color: inherit; }
 }
 .tpl-bar a, .tpl-bar button { color: #fff; background: transparent; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; padding: 4px 12px; cursor: pointer; text-decoration: none; font: inherit; }
 .tpl-bar button[aria-pressed='true'] { background: #fff; color: #111; }
+
+
+/* ===== Animasi yang dipilih tema (data-motion / data-cover pada .stage) ===== */
+[data-motion='none'] [data-reveal] { opacity: 1; transform: none; filter: none; transition: none; }
+[data-motion='fade'] [data-reveal] { transform: none; transition: opacity 1.2s ease; }
+[data-motion='zoom'] [data-reveal] { transform: scale(0.92); transition: opacity 0.9s ease, transform 1s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-motion='blur'] [data-reveal] { transform: translateY(10px); filter: blur(10px); transition: opacity 1.1s ease, filter 1.1s ease, transform 1.1s ease; }
+[data-motion] [data-reveal].in { opacity: 1; transform: none; filter: none; }
+
+/* Efek buka cover */
+[data-cover='fade'] .cover.leaving { transform: none; opacity: 0; }
+[data-cover='split'] .cover { clip-path: inset(0 0 0 0); }
+[data-cover='split'] .cover.leaving { transform: none; opacity: 1; clip-path: inset(0 50% 0 50%); }
+
+/* Ornamen di cover mengambang pelan */
+.cover-orn { color: #f0d9b0; }
+.cover-orn .ornament { margin: 0 auto; }
+[data-motion]:not([data-motion='none']) .cover-orn { animation: orn-float 6s ease-in-out infinite; }
+@keyframes orn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+.ornament.orn-gunungan { width: 200px; height: 40px; }
+
+/* ===== Hero berbingkai (monogram + bingkai lengkung) ===== */
+.hero-framed { min-height: 0; display: block; padding: 56px 28px 64px; background: var(--paper); color: var(--ink); }
+.hero-framed::after { display: none; }
+.hero-framed .eyebrow { margin: 12px 0 22px; }
+.hero-framed .frame {
+  position: relative; width: min(78%, 300px); aspect-ratio: 3 / 4; margin: 0 auto 28px;
+  border: 1.5px solid var(--gold); border-radius: 999px 999px 6px 6px; padding: 8px; background: var(--paper);
+}
+.hero-framed .frame img, .hero-framed .frame-empty {
+  display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 999px 999px 2px 2px; background: var(--blush);
+}
+.hero-framed .mono {
+  position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%); white-space: nowrap;
+  padding: 2px 18px; background: var(--paper); color: var(--rose-deep); font: 600 30px/1.2 var(--serif); letter-spacing: 0.12em;
+}
+.hero-framed .mono span { color: var(--gold); font-weight: 400; }
+.hero-framed .hero-names { color: var(--rose-deep); font-size: clamp(30px, 9vw, 46px); letter-spacing: 0.06em; text-transform: uppercase; text-shadow: none; margin: 8px 0 10px; line-height: 1.25; }
+.hero-framed .hero-date { color: var(--muted); letter-spacing: 0.18em; text-transform: uppercase; font-size: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-motion] [data-reveal] { opacity: 1; transform: none; filter: none; transition: none; }
+  .cover-orn { animation: none !important; }
+}

@@ -10,6 +10,22 @@ import { Ornament, SectionTitle } from './Chrome.jsx';
 
 export function Hero({ settings, firstDate, variant = 'overlay' }) {
   const photo = assetUrl(settings.coverPhotoUrl);
+  if (variant === 'framed') {
+    return (
+      <section id="home" className="sec hero hero-framed">
+        <div data-reveal><Ornament /></div>
+        <p className="eyebrow" data-reveal>The Wedding of</p>
+        <div className="frame" data-reveal>
+          {photo ? <img src={photo} alt={`${settings.brideName} dan ${settings.groomName}`} /> : <span className="frame-empty" aria-hidden="true" />}
+          <p className="mono" aria-hidden="true">{initial(settings.brideName)} <span>&amp;</span> {initial(settings.groomName)}</p>
+        </div>
+        <h1 className="script hero-names" data-reveal>
+          {settings.brideName}<span className="amp"> &amp; </span>{settings.groomName}
+        </h1>
+        {firstDate && <p className="hero-date" data-reveal>{formatEventDate(firstDate)}</p>}
+      </section>
+    );
+  }
   return (
     <section id="home" className={`sec hero hero-${variant}`}>
       {photo && variant !== 'minimal' && <img className="hero-photo" src={photo} alt={`${settings.brideName} dan ${settings.groomName}`} />}

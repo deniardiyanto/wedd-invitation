@@ -9,6 +9,7 @@ export const FONT_STACKS = {
     lora: "'Lora', Georgia, serif",
     baskerville: "'Libre Baskerville', Georgia, serif",
     inter: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    cinzel: "'Cinzel', 'Cormorant Garamond', Georgia, serif",
   },
   script: {
     pinyon: "'Pinyon Script', 'Cormorant Garamond', cursive",
@@ -55,7 +56,13 @@ export function themeStyle(tokens) {
   return style;
 }
 
-export const ORNAMENT_KINDS = ['floral', 'line', 'dots', 'none'];
+export const ORNAMENT_KINDS = ['floral', 'line', 'dots', 'gunungan', 'none'];
+export const MOTION_KINDS = ['none', 'fade', 'rise', 'zoom', 'blur'];
+export const COVER_KINDS = ['slide', 'fade', 'split'];
+
+/** Nilai animasi dari tema, dibatasi ke daftar putih; selain itu pakai bawaan. */
+export const motionOf = (tokens) => (MOTION_KINDS.includes(tokens?.motion) ? tokens.motion : 'rise');
+export const coverOf = (tokens) => (COVER_KINDS.includes(tokens?.coverEffect) ? tokens.coverEffect : 'slide');
 
 /** Desain bawaan bila data tidak membawa `design` (mode contoh / backend lama): sama dengan tampilan Fase 1. */
 export const DEFAULT_DESIGN = {

@@ -105,6 +105,35 @@ public class DesignTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Catalog_HasJavaneseTemplate_WithMotionTokens()
+    {
+        var cat = await Json(await NewClient().GetAsync("/api/public/catalog"));
+        var jawa = cat.GetProperty("templates").EnumerateArray().First(t => t.GetProperty("key").GetString() == "jawa");
+        Assert.Equal("framed", jawa.GetProperty("sections")[0].GetProperty("variant").GetString());
+        var soga = cat.GetProperty("themes").EnumerateArray().First(t => t.GetProperty("key").GetString() == "soga-gold");
+        var tokens = soga.GetProperty("tokens");
+        Assert.Equal("gunungan", tokens.GetProperty("ornament").GetString());
+        Assert.Equal("blur", tokens.GetProperty("motion").GetString());
+        Assert.Equal("split", tokens.GetProperty("coverEffect").GetString());
+    }
+
+    [Theory]
+    [InlineData("shake", "slide")]
+    [InlineData("fade", "explode")]
+    public async Task Theme_RejectsUnknownMotionOrCoverEffect(string motion, string cover)
+    {
+        var root = await SuperAdminAsync();
+        var body = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(ThemeBody("m-" + Guid.NewGuid().ToString("N")[..6], "#aabbcc", "lora")))!;
+        var tokens = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(body["tokens"].GetRawText())!;
+        var payload = new Dictionary<string, object?>
+        {
+            ["key"] = body["key"], ["name"] = "Uji", ["description"] = "", ["isPremium"] = false, ["sortOrder"] = 50, ["status"] = "Active",
+            ["tokens"] = new Dictionary<string, object?>(tokens.ToDictionary(kv => kv.Key, kv => (object?)kv.Value)) { ["motion"] = motion, ["coverEffect"] = cover }
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await root.PostAsJsonAsync("/api/platform/themes", payload)).StatusCode);
+    }
+
+    [Fact]
     public async Task CatalogManagement_IsSuperAdminOnly()
     {
         var customer = await RegisterAsync();

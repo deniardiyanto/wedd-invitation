@@ -12,6 +12,19 @@ export function Ornament() {
       </svg>
     );
   }
+  if (ornament === 'gunungan') {
+    // Garis gunungan (kayon) gambar sendiri: lengkung runcing bertingkat dengan hiasan sisi.
+    return (
+      <svg className="ornament orn-gunungan" viewBox="0 0 220 44" role="presentation" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 38h70M146 38h70" opacity=".6" />
+        <path d="M110 3c9 9 19 17 19 35h-38c0-18 10-26 19-35z" />
+        <path d="M110 13c5 6 9 12 9 25h-18c0-13 4-19 9-25z" opacity=".8" />
+        <path d="M110 24v14M104 30c2 0 4 1 6 4 2-3 4-4 6-4" opacity=".8" />
+        <path d="M82 38c0-6 4-10 9-10M138 38c0-6-4-10-9-10" opacity=".7" />
+        <circle cx="76" cy="38" r="1.6" fill="currentColor" stroke="none" /><circle cx="144" cy="38" r="1.6" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
   if (ornament === 'dots') {
     return (
       <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">

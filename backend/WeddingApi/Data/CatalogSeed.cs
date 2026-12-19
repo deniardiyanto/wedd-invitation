@@ -5,18 +5,23 @@ using WeddingApi.Services;
 
 namespace WeddingApi.Data;
 
-/// <summary>Katalog awal (orisinal): 4 template x versi 1 dan 6 tema. Dibuat hanya bila tabel kosong; selanjutnya dikelola Super Admin.</summary>
+/// <summary>Katalog bawaan (orisinal): 5 template x versi 1 dan 8 tema. Entri yang belum ada ditambahkan; yang sudah ada tidak ditimpa.</summary>
 public static class CatalogSeed
 {
     private static SectionDef S(string type, string variant, bool required = false, bool on = true) => new(type, variant, required, on);
 
     private static ThemeTokens T(string ivory, string paper, string soft, string ink, string muted, string accent, string accentDeep, string ornament,
-        string heading, string script, string body, int radius, string button, string orn) =>
-        new(new ThemeColors(ivory, paper, soft, ink, muted, accent, accentDeep, ornament), new ThemeFonts(heading, script, body), radius, button, orn);
+        string heading, string script, string body, int radius, string button, string orn,
+        string? motion = null, string? cover = null) =>
+        new(new ThemeColors(ivory, paper, soft, ink, muted, accent, accentDeep, ornament), new ThemeFonts(heading, script, body), radius, button, orn, motion, cover);
 
     public static async Task RunAsync(AppDbContext db, ILogger logger)
     {
-        if (await db.Templates.AnyAsync() || await db.Themes.AnyAsync()) return;
+        // Idempotent: menambahkan entri bawaan yang belum ada (berdasarkan Key) tanpa menimpa suntingan Super Admin.
+        var haveThemes = (await db.Themes.Select(t => t.Key).ToListAsync()).ToHashSet();
+        var haveTemplates = (await db.Templates.Select(t => t.Key).ToListAsync()).ToHashSet();
+        var order = await db.Themes.CountAsync();
+        var tplOrder = await db.Templates.CountAsync();
 
         var themes = new (string Key, string Name, string Desc, ThemeTokens Tokens)[]
         {
@@ -32,12 +37,16 @@ public static class CatalogSeed
                 T("#f4f6f1", "#fbfcf9", "#e1e8dc", "#2f3a2f", "#667566", "#6f8a6a", "#46603f", "#b09a5b", "lora", "dancing", "jost", 16, "rounded", "floral")),
             ("navy-gold", "Navy & Emas", "Biru tua elegan dengan emas.",
                 T("#f3f4f8", "#fbfbfd", "#dfe3ef", "#1f2740", "#5f6785", "#3f5aa6", "#1f2f6b", "#b8955a", "playfair", "greatvibes", "jost", 12, "pill", "line")),
+            ("soga-gold", "Soga & Emas", "Cokelat soga, emas tua, ornamen gunungan; muncul perlahan dan cover membelah.",
+                T("#f4ece0", "#fbf6ec", "#e8dcc6", "#1f1b16", "#6b5f52", "#7a4a21", "#3b2412", "#9c7a2e", "cinzel", "none", "jost", 4, "square", "gunungan", "blur", "split")),
+            ("gunungan-mono", "Gunungan Mono", "Hitam-putih bersih dengan garis ornamen gunungan.",
+                T("#ffffff", "#ffffff", "#f1f1ef", "#111111", "#555555", "#111111", "#000000", "#111111", "cinzel", "none", "jost", 0, "square", "gunungan", "fade", "fade")),
         };
-        foreach (var t in themes)
+        foreach (var t in themes.Where(x => !haveThemes.Contains(x.Key)))
         {
             db.Themes.Add(new Theme
             {
-                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = db.Themes.Local.Count,
+                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = order++,
                 TokensJson = JsonSerializer.Serialize(t.Tokens, DesignRules.Json)
             });
         }
@@ -56,16 +65,20 @@ public static class CatalogSeed
             ("traditional", "Traditional", "Nuansa adat: linimasa, kartu acara berbingkai, galeri mosaik.", "traditional-maroon",
                 [S("hero", "overlay", true), S("quote", "centered"), S("couple", "cards"), S("story", "timeline"), S("events", "cards", true),
                  S("gallery", "masonry"), S("gift", "cards"), S("rsvp", "card", true), S("closing", "photo")]),
+            ("jawa", "Javanese", "Hero berbingkai dengan monogram, ornamen gunungan, hitung mundur, galeri kisi; nuansa upacara.", "soga-gold",
+                [S("hero", "framed", true), S("quote", "centered"), S("couple", "cards"), S("events", "cards", true), S("story", "timeline", false, false),
+                 S("gallery", "grid"), S("gift", "cards"), S("rsvp", "card", true), S("closing", "photo")]),
         };
         for (var i = 0; i < templates.Length; i++)
         {
             var t = templates[i];
+            if (haveTemplates.Contains(t.Key)) continue;
             var def = new TemplateDefinition([.. t.Sections]);
             var errors = DesignRules.ValidateDefinition(def);
             if (errors.Count > 0) throw new InvalidOperationException($"Seed template '{t.Key}' tidak valid: {string.Join("; ", errors)}");
             db.Templates.Add(new Template
             {
-                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = i, DefaultThemeKey = t.Theme,
+                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = tplOrder++, DefaultThemeKey = t.Theme,
                 Versions =
                 [
                     new TemplateVersion { Number = 1, ChangeNotes = "Versi awal.", DefinitionJson = JsonSerializer.Serialize(def, DesignRules.Json) }
@@ -80,6 +93,6 @@ public static class CatalogSeed
         }
 
         await db.SaveChangesAsync();
-        logger.LogInformation("Katalog awal dibuat: {T} template, {H} tema.", templates.Length, themes.Length);
+        logger.LogInformation("Katalog bawaan diperiksa: entri yang belum ada ditambahkan.");
     }
 }

@@ -12,7 +12,9 @@ public record TemplateDefinition(List<SectionDef> Sections);
 public record ThemeColors(
     string Ivory, string Paper, string Soft, string Ink, string Muted, string Accent, string AccentDeep, string Ornament);
 public record ThemeFonts(string Heading, string Script, string Body);
-public record ThemeTokens(ThemeColors Colors, ThemeFonts Fonts, int Radius, string ButtonShape, string Ornament);
+/// <summary>Motion = gaya animasi muncul saat scroll; CoverEffect = efek saat cover dibuka. Null = bawaan (rise / slide).</summary>
+public record ThemeTokens(ThemeColors Colors, ThemeFonts Fonts, int Radius, string ButtonShape, string Ornament,
+    string? Motion = null, string? CoverEffect = null);
 
 public class SectionConfig
 {
@@ -41,7 +43,7 @@ public static class DesignRules
     /// <summary>Urutan bagian yang mungkin dipakai + varian yang didukung frontend.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> SectionVariants = new Dictionary<string, string[]>
     {
-        ["hero"] = ["overlay", "split", "minimal"],
+        ["hero"] = ["overlay", "split", "minimal", "framed"],
         ["quote"] = ["centered"],
         ["couple"] = ["cards", "inline"],
         ["story"] = ["timeline", "cards"],
@@ -60,11 +62,13 @@ public static class DesignRules
     };
 
     public static readonly string[] ColorKeys = ["ivory", "paper", "soft", "ink", "muted", "accent", "accentDeep", "ornament"];
-    public static readonly string[] HeadingFonts = ["cormorant", "playfair", "lora", "baskerville", "inter"];
+    public static readonly string[] HeadingFonts = ["cormorant", "playfair", "lora", "baskerville", "inter", "cinzel"];
     public static readonly string[] ScriptFonts = ["pinyon", "greatvibes", "dancing", "none"];
     public static readonly string[] BodyFonts = ["jost", "inter", "montserrat", "lora"];
     public static readonly string[] ButtonShapes = ["pill", "rounded", "square"];
-    public static readonly string[] Ornaments = ["floral", "line", "dots", "none"];
+    public static readonly string[] Ornaments = ["floral", "line", "dots", "gunungan", "none"];
+    public static readonly string[] Motions = ["none", "fade", "rise", "zoom", "blur"];
+    public static readonly string[] CoverEffects = ["slide", "fade", "split"];
 
     private static readonly Regex Hex = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
     private static readonly Regex KeyRx = new("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.Compiled);
@@ -111,6 +115,8 @@ public static class DesignRules
         if (t.Radius is < 0 or > 32) errors.Add("Radius harus 0–32.");
         if (!ButtonShapes.Contains(t.ButtonShape)) errors.Add("Bentuk tombol tidak tersedia.");
         if (!Ornaments.Contains(t.Ornament)) errors.Add("Ornamen tidak tersedia.");
+        if (t.Motion is not null && !Motions.Contains(t.Motion)) errors.Add("Gaya animasi tidak tersedia.");
+        if (t.CoverEffect is not null && !CoverEffects.Contains(t.CoverEffect)) errors.Add("Efek cover tidak tersedia.");
         return errors;
     }
 

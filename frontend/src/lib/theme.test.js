@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DESIGN, themeStyle } from './theme.js';
+import { coverOf, DEFAULT_DESIGN, motionOf, themeStyle } from './theme.js';
 
 describe('themeStyle', () => {
   it('memetakan token ke variabel CSS', () => {
@@ -41,5 +41,15 @@ describe('themeStyle', () => {
   it('aman terhadap token kosong', () => {
     expect(themeStyle(null)).toEqual({});
     expect(themeStyle({})).toBeTypeOf('object');
+  });
+});
+
+describe('motionOf / coverOf', () => {
+  it('memakai nilai yang valid dan bawaan bila tidak dikenal', () => {
+    expect(motionOf({ motion: 'blur' })).toBe('blur');
+    expect(motionOf({ motion: 'x"; onload=alert(1)' })).toBe('rise');
+    expect(motionOf(undefined)).toBe('rise');
+    expect(coverOf({ coverEffect: 'split' })).toBe('split');
+    expect(coverOf({ coverEffect: 'zzz' })).toBe('slide');
   });
 });

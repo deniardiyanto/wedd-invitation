@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { assetUrl } from '../../lib/api.js';
 import { DesignCtx } from '../../lib/designCtx.js';
-import { DEFAULT_DESIGN, themeStyle } from '../../lib/theme.js';
+import { coverOf, DEFAULT_DESIGN, motionOf, themeStyle } from '../../lib/theme.js';
 import { useMusic, useReveal } from '../../hooks/hooks.js';
 import Cover from './Cover.jsx';
 import RsvpSection from './RsvpSection.jsx';
@@ -63,7 +63,8 @@ export default function InvitationView({ data, slug, token = '', toName = '', pr
 
   return (
     <DesignCtx.Provider value={ctx}>
-      <div className="stage" style={style} data-template={design.template?.key} data-theme={design.theme?.key}>
+      <div className="stage" style={style} data-template={design.template?.key} data-theme={design.theme?.key}
+        data-motion={motionOf(design.theme?.tokens)} data-cover={coverOf(design.theme?.tokens)}>
         {/* Latar desktop: layar lebar menampilkan panel pasangan di samping kolom undangan. */}
         <aside className="desk-side" aria-hidden="true" style={photo ? { '--side-photo': `url("${photo}")` } : undefined}>
           <div>

@@ -3,7 +3,7 @@ import { admin } from '../../lib/api.js';
 import { useAsync } from '../../hooks/hooks.js';
 import { ErrorBox, Field, fmtDateTime, Loading, Modal, Notice, PageHeader, StatusBadge } from '../../components/admin/ui.jsx';
 import {
-  BUTTON_SHAPES, COLOR_KEYS, COLOR_LABELS, FONT_OPTIONS, ORNAMENTS, SECTION_LABELS, SECTION_ORDER, SECTION_VARIANTS,
+  BUTTON_SHAPES, COLOR_KEYS, COLOR_LABELS, COVER_EFFECTS, FONT_OPTIONS, MOTIONS, ORNAMENTS, SECTION_LABELS, SECTION_ORDER, SECTION_VARIANTS,
 } from '../../lib/designConstants.js';
 import { themeStyle } from '../../lib/theme.js';
 
@@ -297,6 +297,10 @@ function ThemeForm({ initial, onClose, onSaved }) {
           <Field label="Sudut (0–32)"><input type="number" min={0} max={32} value={tokens.radius} onChange={(e) => setTokens({ ...tokens, radius: e.target.value })} /></Field>
           <Field label="Tombol"><select value={tokens.buttonShape} onChange={(e) => setTokens({ ...tokens, buttonShape: e.target.value })}>{BUTTON_SHAPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label="Ornamen"><select value={tokens.ornament} onChange={(e) => setTokens({ ...tokens, ornament: e.target.value })}>{ORNAMENTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        </div>
+        <div className="adm-row">
+          <Field label="Animasi saat scroll"><select value={tokens.motion || 'rise'} onChange={(e) => setTokens({ ...tokens, motion: e.target.value })}>{MOTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Efek buka cover"><select value={tokens.coverEffect || 'slide'} onChange={(e) => setTokens({ ...tokens, coverEffect: e.target.value })}>{COVER_EFFECTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
         </div>
 
         <div className="theme-sample" style={themeStyle(tokens)} aria-label="Contoh tema">
