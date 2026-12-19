@@ -3,7 +3,7 @@ import { admin } from '../../lib/api.js';
 import { useAsync } from '../../hooks/hooks.js';
 import { ErrorBox, Field, fmtDateTime, Loading, Modal, Notice, PageHeader, StatusBadge } from '../../components/admin/ui.jsx';
 import {
-  BUTTON_SHAPES, COLOR_KEYS, COLOR_LABELS, COVER_EFFECTS, FONT_OPTIONS, MOTIONS, ORNAMENTS, SECTION_LABELS, SECTION_ORDER, SECTION_VARIANTS,
+  BUTTON_SHAPES, COLOR_KEYS, COLOR_LABELS, COVER_EFFECTS, FONT_OPTIONS, MOTIONS, ORNAMENTS, SURFACES, SECTION_LABELS, SECTION_ORDER, SECTION_VARIANTS,
 } from '../../lib/designConstants.js';
 import { themeStyle } from '../../lib/theme.js';
 
@@ -301,6 +301,7 @@ function ThemeForm({ initial, onClose, onSaved }) {
         <div className="adm-row">
           <Field label="Animasi saat scroll"><select value={tokens.motion || 'rise'} onChange={(e) => setTokens({ ...tokens, motion: e.target.value })}>{MOTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label="Efek buka cover"><select value={tokens.coverEffect || 'slide'} onChange={(e) => setTokens({ ...tokens, coverEffect: e.target.value })}>{COVER_EFFECTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Gaya kartu & tombol"><select value={tokens.surface || 'soft'} onChange={(e) => setTokens({ ...tokens, surface: e.target.value })}>{SURFACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
         </div>
 
         <div className="theme-sample" style={themeStyle(tokens)} aria-label="Contoh tema">

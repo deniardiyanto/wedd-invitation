@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverOf, DEFAULT_DESIGN, motionOf, themeStyle } from './theme.js';
+import { coverOf, DEFAULT_DESIGN, motionOf, surfaceOf, themeStyle } from './theme.js';
 
 describe('themeStyle', () => {
   it('memetakan token ke variabel CSS', () => {
@@ -51,5 +51,28 @@ describe('motionOf / coverOf', () => {
     expect(motionOf(undefined)).toBe('rise');
     expect(coverOf({ coverEffect: 'split' })).toBe('split');
     expect(coverOf({ coverEffect: 'zzz' })).toBe('slide');
+  });
+});
+
+describe('nilai gaya Zine', () => {
+  it('menerima stamp, wipe, dan surface brutal', () => {
+    expect(motionOf({ motion: 'stamp' })).toBe('stamp');
+    expect(coverOf({ coverEffect: 'wipe' })).toBe('wipe');
+    expect(surfaceOf({ surface: 'brutal' })).toBe('brutal');
+    expect(surfaceOf({ surface: 'flat' })).toBe('flat');
+  });
+
+  it('surface tak dikenal atau berbahaya kembali ke soft', () => {
+    expect(surfaceOf({ surface: 'x" onload="a' })).toBe('soft');
+    expect(surfaceOf(undefined)).toBe('soft');
+  });
+
+  it('font anton dan spacemono punya tumpukan font', () => {
+    const t = structuredClone(DEFAULT_DESIGN.theme.tokens);
+    t.fonts.heading = 'anton';
+    t.fonts.body = 'spacemono';
+    const st = themeStyle(t);
+    expect(st['--serif']).toContain('Anton');
+    expect(st['--sans']).toContain('Space Mono');
   });
 });

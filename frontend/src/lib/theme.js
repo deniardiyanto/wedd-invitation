@@ -10,6 +10,7 @@ export const FONT_STACKS = {
     baskerville: "'Libre Baskerville', Georgia, serif",
     inter: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
     cinzel: "'Cinzel', 'Cormorant Garamond', Georgia, serif",
+    anton: "'Anton', Impact, 'Arial Narrow Bold', sans-serif",
   },
   script: {
     pinyon: "'Pinyon Script', 'Cormorant Garamond', cursive",
@@ -21,6 +22,7 @@ export const FONT_STACKS = {
     inter: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
     montserrat: "'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif",
     lora: "'Lora', Georgia, serif",
+    spacemono: "'Space Mono', ui-monospace, 'Courier New', monospace",
   },
 };
 
@@ -56,12 +58,14 @@ export function themeStyle(tokens) {
   return style;
 }
 
-export const ORNAMENT_KINDS = ['floral', 'line', 'dots', 'gunungan', 'none'];
-export const MOTION_KINDS = ['none', 'fade', 'rise', 'zoom', 'blur'];
-export const COVER_KINDS = ['slide', 'fade', 'split'];
+export const ORNAMENT_KINDS = ['floral', 'line', 'dots', 'gunungan', 'burst', 'none'];
+export const MOTION_KINDS = ['none', 'fade', 'rise', 'zoom', 'blur', 'stamp'];
+export const COVER_KINDS = ['slide', 'fade', 'split', 'wipe'];
+export const SURFACE_KINDS = ['soft', 'flat', 'brutal'];
 
 /** Nilai animasi dari tema, dibatasi ke daftar putih; selain itu pakai bawaan. */
 export const motionOf = (tokens) => (MOTION_KINDS.includes(tokens?.motion) ? tokens.motion : 'rise');
+export const surfaceOf = (tokens) => (SURFACE_KINDS.includes(tokens?.surface) ? tokens.surface : 'soft');
 export const coverOf = (tokens) => (COVER_KINDS.includes(tokens?.coverEffect) ? tokens.coverEffect : 'slide');
 
 /** Desain bawaan bila data tidak membawa `design` (mode contoh / backend lama): sama dengan tampilan Fase 1. */

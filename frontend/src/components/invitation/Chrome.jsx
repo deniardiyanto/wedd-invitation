@@ -25,6 +25,19 @@ export function Ornament() {
       </svg>
     );
   }
+  if (ornament === 'burst') {
+    // Tiga bintang/asterisk tebal ala stiker poster.
+    const star = (cx) => (
+      <g key={cx} transform={`translate(${cx} 12)`}>
+        <path d="M0-9V9M-9 0H9M-6.4-6.4L6.4 6.4M-6.4 6.4L6.4-6.4" />
+      </g>
+    );
+    return (
+      <svg className="ornament orn-burst" viewBox="0 0 220 24" role="presentation" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="square">
+        {[70, 110, 150].map(star)}
+      </svg>
+    );
+  }
   if (ornament === 'dots') {
     return (
       <svg className="ornament" viewBox="0 0 220 24" role="presentation" aria-hidden="true">

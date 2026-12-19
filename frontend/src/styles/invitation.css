@@ -352,3 +352,172 @@ a { color: inherit; }
   [data-motion] [data-reveal] { opacity: 1; transform: none; filter: none; transition: none; }
   .cover-orn { animation: none !important; }
 }
+
+/* =====================================================================
+   Gaya "Zine / Poster" (anti-mainstream): varian bagian + permukaan brutal.
+   Semua dipilih lewat data allowlist (varian template, token tema); tanpa kode dari data.
+   ===================================================================== */
+
+/* ----- Animasi tambahan ----- */
+[data-motion='stamp'] [data-reveal] { transform: scale(1.16) rotate(-2deg); transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+[data-cover='wipe'] .cover { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+[data-cover='wipe'] .cover.leaving { transform: none; opacity: 1; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+
+.ornament.orn-burst { width: 130px; height: 24px; }
+
+/* ----- Hero poster: huruf raksasa, pita berjalan, foto duotone, stiker tanggal ----- */
+.hero-poster { min-height: 0; display: block; padding: 0 0 30px; background: var(--ivory); color: var(--ink); overflow: hidden; }
+.hero-poster::after { display: none; }
+.ticker { overflow: hidden; background: var(--ink); color: var(--blush); border-block: 3px solid var(--ink); padding: 9px 0; white-space: nowrap; }
+.ticker-track { display: flex; width: max-content; animation: ticker 28s linear infinite; }
+.ticker-track span { font: 400 16px/1 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; }
+.ticker-b { background: var(--rose); color: var(--ink); margin-top: 40px; rotate: -1.2deg; width: 106%; margin-left: -3%; }
+.ticker-b .ticker-track { animation-direction: reverse; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+.poster-kicker { margin: 28px 24px 8px; text-align: left; font: 700 12px/1.3 var(--sans); letter-spacing: 0.3em; text-transform: uppercase; }
+.poster-names {
+  display: grid; margin: 0; padding: 0 22px; text-align: left; overflow-wrap: anywhere;
+  font: 400 clamp(56px, 21vw, 104px) / 0.84 var(--serif); text-transform: uppercase; letter-spacing: -0.005em;
+}
+.poster-names span:nth-of-type(2) { margin-left: 0.5em; }
+.poster-names i { font-style: normal; color: var(--rose); font-size: 0.55em; line-height: 0.9; rotate: -8deg; margin: -0.02em 0 -0.04em 0.12em; }
+.poster-photo {
+  position: relative; margin: 34px 24px 0 36px; aspect-ratio: 4 / 5; rotate: -1.5deg;
+  border: 3px solid var(--ink); background: var(--rose); box-shadow: 8px 8px 0 var(--ink);
+}
+.poster-photo img, .poster-empty { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.15); mix-blend-mode: multiply; }
+.poster-empty { background: var(--ink); opacity: 0.16; }
+.sticker {
+  position: absolute; right: -16px; bottom: -26px; width: 108px; height: 108px; rotate: 12deg; border-radius: 50%;
+  background: var(--blush); color: var(--ink); border: 3px solid var(--ink); display: grid; place-content: center; text-align: center; gap: 2px;
+}
+.sticker b { font: 400 42px/0.9 var(--serif); }
+.sticker span { font: 700 11px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; }
+.poster-date { margin: 46px 24px 0; text-align: left; font: 700 14px/1.4 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; }
+
+/* ----- Kutipan: tarikan besar rata kiri dengan stabilo ----- */
+.quote-pull { text-align: left; padding: 56px 26px; }
+.quote-pull .ornament { margin: 0 0 18px; }
+.quote-pull blockquote p {
+  display: inline; margin: 0; max-width: none; font: 400 clamp(28px, 8.5vw, 42px) / 1.25 var(--serif); font-style: normal; text-transform: uppercase;
+  background-image: linear-gradient(transparent 58%, var(--blush) 58%); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.quote-pull blockquote footer { display: block; margin-top: 18px; color: var(--ink); font-weight: 700; }
+
+/* ----- Mempelai: polaroid miring dengan selotip ----- */
+.couple-polaroid { background: var(--ivory); }
+.couple-polaroid .couple-people { display: grid; gap: 34px; }
+.couple-polaroid .person.bride { justify-items: start; text-align: left; padding-left: 14px; }
+.couple-polaroid .person.groom { justify-items: end; text-align: right; padding-right: 14px; }
+.couple-polaroid .portrait {
+  position: relative; overflow: visible; width: 210px; aspect-ratio: auto; display: block; padding: 10px 10px 40px;
+  background: #fff; border: 2px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink); margin-bottom: 18px;
+}
+.couple-polaroid .person.bride .portrait { rotate: -3deg; }
+.couple-polaroid .person.groom .portrait { rotate: 3deg; }
+.couple-polaroid .portrait::before {
+  content: ''; position: absolute; top: -12px; left: 50%; width: 78px; height: 24px; translate: -50% 0; rotate: -4deg;
+  background: color-mix(in srgb, var(--blush) 85%, transparent); border: 1px solid rgba(0, 0, 0, 0.12);
+}
+.couple-polaroid .portrait img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; filter: grayscale(0.25) contrast(1.05); }
+.couple-polaroid .portrait span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--rose); color: var(--ink); font-size: 96px; }
+.couple-polaroid .person h3 { font-size: 46px; text-transform: uppercase; }
+.couple-polaroid .parents { max-width: 24ch; }
+.couple-polaroid .amp-big { font-size: 90px; color: var(--rose); rotate: -10deg; margin: -10px 0; }
+
+/* ----- Cerita: tracklist ----- */
+.tracklist { max-width: 420px; margin: 0 auto; text-align: left; }
+.tracklist li { display: grid; grid-template-columns: auto auto 1fr auto; gap: 0 10px; align-items: baseline; padding: 14px 0; border-bottom: 2px solid var(--ink); }
+.tracklist .no { font: 400 30px/1 var(--serif); color: var(--rose); }
+.tracklist .ttl { font: 700 15px/1.3 var(--sans); text-transform: uppercase; letter-spacing: 0.04em; }
+.tracklist .leader { align-self: end; margin-bottom: 5px; min-width: 14px; border-bottom: 2px dotted var(--ink); }
+.tracklist .yr { font: 700 13px var(--sans); }
+.tracklist p { grid-column: 2 / -1; margin-top: 6px; font-size: 14px; color: var(--muted); }
+
+/* ----- Acara: tiket sobek ----- */
+.events-ticket .event-list { gap: 24px; }
+.event-card.ticket {
+  position: relative; display: grid; grid-template-columns: 88px 1fr; padding: 0; text-align: left; overflow: hidden;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink);
+}
+.ticket .stub { display: grid; align-content: center; justify-items: center; gap: 2px; padding: 14px 4px; background: var(--rose); color: var(--ink); border-right: 2px dashed var(--ink); }
+.ticket .stub b { font: 400 46px/0.9 var(--serif); }
+.ticket .stub span { font: 700 13px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; }
+.ticket .stub i { font: 700 11px/1 var(--sans); font-style: normal; }
+.event-card.ticket::before, .event-card.ticket::after {
+  content: ''; position: absolute; left: 77px; width: 22px; height: 22px; border-radius: 50%; background: var(--blush); border: 2px solid var(--ink);
+}
+.event-card.ticket::before { top: -13px; }
+.event-card.ticket::after { bottom: -13px; }
+.ticket-body { padding: 18px 16px 20px 18px; }
+.ticket .admit { font: 700 11px/1 var(--sans); letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+.ticket-body h3 { font-size: 36px; text-transform: uppercase; color: var(--ink); margin: 6px 0 4px; }
+.ticket .event-date { font-size: 17px; }
+.ticket .address { margin: 2px 0 0; max-width: none; }
+.ticket .actions { justify-content: flex-start; margin-top: 14px; }
+
+/* ----- Galeri: kolase polaroid ----- */
+.masonry.gal-collage { columns: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 10px; padding: 8px 0; }
+.gal-collage .tile {
+  width: 46%; margin: 0; padding: 8px 8px 28px; background: #fff; border: 2px solid var(--ink); border-radius: 0; box-shadow: 5px 5px 0 var(--ink);
+  rotate: -3deg; transition: rotate 0.25s ease, scale 0.25s ease;
+}
+.gal-collage .tile:nth-child(3n + 2) { rotate: 2.5deg; margin-top: 22px; }
+.gal-collage .tile:nth-child(3n) { rotate: -1deg; }
+.gal-collage .tile:hover, .gal-collage .tile:focus-visible { rotate: 0deg; scale: 1.04; position: relative; z-index: 2; }
+.gal-collage .tile img { width: 100%; aspect-ratio: 1; object-fit: cover; filter: grayscale(0.2) contrast(1.05); }
+
+/* ----- Penutup poster ----- */
+.closing-poster { background: var(--rose); color: var(--ink); }
+.closing-poster .prayer footer, .closing-poster .eyebrow, .closing-poster .lead { color: var(--ink); }
+.closing-poster-names { padding: 0; text-align: center; justify-items: center; margin-top: 14px; }
+.closing-poster-names span:nth-of-type(2) { margin-left: 0; }
+.closing-poster-names i { color: var(--ink); }
+
+/* =====================================================================
+   Permukaan "brutal": garis tebal + bayangan keras (token tema surface=brutal)
+   ===================================================================== */
+[data-surface='brutal'] { --line: var(--ink); }
+[data-surface='brutal'] .invitation { background: var(--paper); }
+[data-surface='brutal'] .script { text-transform: uppercase; line-height: 0.98; letter-spacing: 0.01em; }
+[data-surface='brutal'] .sec-title h2 { font-size: clamp(40px, 12vw, 58px); color: var(--ink); }
+[data-surface='brutal'] .ornament { color: var(--ink); }
+[data-surface='brutal'] .lead { font-family: var(--sans); font-size: 15px; color: var(--ink); }
+[data-surface='brutal'] .eyebrow { font-weight: 700; color: var(--ink); }
+[data-surface='brutal'] .eyebrow.light { color: #fff; }
+[data-surface='brutal'] .btn {
+  border: 2px solid var(--ink); background: var(--rose); color: var(--ink); box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 700; transition: transform 0.12s, box-shadow 0.12s;
+}
+[data-surface='brutal'] .btn:hover { background: var(--rose); border-color: var(--ink); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+[data-surface='brutal'] .btn-ghost { background: var(--paper); color: var(--ink); }
+[data-surface='brutal'] .btn-ghost:hover { background: var(--blush); color: var(--ink); }
+[data-surface='brutal'] .btn-light { background: var(--blush); color: var(--ink); border-color: var(--ink); }
+[data-surface='brutal'] .btn-light:hover { background: var(--blush); border-color: var(--ink); }
+[data-surface='brutal'] .event-card:not(.ticket),
+[data-surface='brutal'] .gift-card,
+[data-surface='brutal'] .rsvp-form,
+[data-surface='brutal'] .cd-cell,
+[data-surface='brutal'] .story-cards li,
+[data-surface='brutal'] .wishes li {
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 0; box-shadow: 6px 6px 0 var(--ink);
+}
+[data-surface='brutal'] .cd-cell strong { color: var(--ink); }
+[data-surface='brutal'] .field input[type='text'], [data-surface='brutal'] .field select, [data-surface='brutal'] .field textarea {
+  border: 2px solid var(--ink); border-radius: 0; background: #fff;
+}
+[data-surface='brutal'] .choice { border: 2px solid var(--ink); border-radius: 0; background: #fff; }
+[data-surface='brutal'] .choice.on { background: var(--blush); border-color: var(--ink); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+[data-surface='brutal'] .rsvp, [data-surface='brutal'] .couple:not(.couple-polaroid) { background: var(--ivory); }
+[data-surface='brutal'] .events { background: var(--blush); }
+[data-surface='brutal'] .bottom-nav { border: 2px solid var(--ink); border-radius: 0; background: var(--paper); box-shadow: 4px 4px 0 var(--ink); backdrop-filter: none; }
+[data-surface='brutal'] .bottom-nav a { border-radius: 0; color: var(--ink); }
+[data-surface='brutal'] .bottom-nav a.active { background: var(--rose); color: var(--ink); }
+[data-surface='brutal'] .music-btn { border: 2px solid var(--ink); border-radius: 0; box-shadow: 3px 3px 0 var(--ink); background: var(--blush); color: var(--ink); }
+[data-surface='brutal'] .cover-shade { background: rgba(18, 18, 18, 0.55); }
+[data-surface='brutal'] .cover-names { line-height: 0.9; }
+[data-surface='brutal'] .portrait { box-shadow: none; }
+
+/* Permukaan "rata": tanpa bayangan */
+[data-surface='flat'] .event-card, [data-surface='flat'] .gift-card, [data-surface='flat'] .rsvp-form, [data-surface='flat'] .cd-cell,
+[data-surface='flat'] .story-cards li, [data-surface='flat'] .wishes li, [data-surface='flat'] .btn:hover { box-shadow: none; }

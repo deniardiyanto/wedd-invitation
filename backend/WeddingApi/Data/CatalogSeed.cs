@@ -5,15 +5,15 @@ using WeddingApi.Services;
 
 namespace WeddingApi.Data;
 
-/// <summary>Katalog bawaan (orisinal): 5 template x versi 1 dan 8 tema. Entri yang belum ada ditambahkan; yang sudah ada tidak ditimpa.</summary>
+/// <summary>Katalog bawaan (orisinal): 6 template x versi 1 dan 10 tema. Entri yang belum ada ditambahkan; yang sudah ada tidak ditimpa.</summary>
 public static class CatalogSeed
 {
     private static SectionDef S(string type, string variant, bool required = false, bool on = true) => new(type, variant, required, on);
 
     private static ThemeTokens T(string ivory, string paper, string soft, string ink, string muted, string accent, string accentDeep, string ornament,
         string heading, string script, string body, int radius, string button, string orn,
-        string? motion = null, string? cover = null) =>
-        new(new ThemeColors(ivory, paper, soft, ink, muted, accent, accentDeep, ornament), new ThemeFonts(heading, script, body), radius, button, orn, motion, cover);
+        string? motion = null, string? cover = null, string? surface = null) =>
+        new(new ThemeColors(ivory, paper, soft, ink, muted, accent, accentDeep, ornament), new ThemeFonts(heading, script, body), radius, button, orn, motion, cover, surface);
 
     public static async Task RunAsync(AppDbContext db, ILogger logger)
     {
@@ -41,6 +41,10 @@ public static class CatalogSeed
                 T("#f4ece0", "#fbf6ec", "#e8dcc6", "#1f1b16", "#6b5f52", "#7a4a21", "#3b2412", "#9c7a2e", "cinzel", "none", "jost", 4, "square", "gunungan", "blur", "split")),
             ("gunungan-mono", "Gunungan Mono", "Hitam-putih bersih dengan garis ornamen gunungan.",
                 T("#ffffff", "#ffffff", "#f1f1ef", "#111111", "#555555", "#111111", "#000000", "#111111", "cinzel", "none", "jost", 0, "square", "gunungan", "fade", "fade")),
+            ("newsprint-pop", "Newsprint Pop", "Kertas koran, hitam pekat, oranye menyala, kuning stabilo; kartu bergaris dengan bayangan keras.",
+                T("#e9e3d3", "#f6f1e4", "#ffe45c", "#121212", "#4a4a45", "#ff4d17", "#121212", "#1f3bff", "anton", "none", "spacemono", 0, "square", "burst", "stamp", "wipe", "brutal")),
+            ("riso-duo", "Riso Duo", "Dua tinta ala risograf: magenta dan biru tua di atas kertas krem.",
+                T("#f2e9e1", "#fbf5ee", "#ffb3d1", "#1b1464", "#4a4580", "#e5007d", "#1b1464", "#00a3a3", "anton", "none", "spacemono", 0, "square", "burst", "stamp", "wipe", "brutal")),
         };
         foreach (var t in themes.Where(x => !haveThemes.Contains(x.Key)))
         {
@@ -68,6 +72,9 @@ public static class CatalogSeed
             ("jawa", "Javanese", "Hero berbingkai dengan monogram, ornamen gunungan, hitung mundur, galeri kisi; nuansa upacara.", "soga-gold",
                 [S("hero", "framed", true), S("quote", "centered"), S("couple", "cards"), S("events", "cards", true), S("story", "timeline", false, false),
                  S("gallery", "grid"), S("gift", "cards"), S("rsvp", "card", true), S("closing", "photo")]),
+            ("zine", "Zine / Poster", "Anti-mainstream: poster bertipografi raksasa, pita berjalan, polaroid miring, tracklist cerita, jadwal berbentuk tiket.", "newsprint-pop",
+                [S("hero", "poster", true), S("quote", "pull"), S("couple", "polaroid"), S("story", "tracklist"), S("events", "ticket", true),
+                 S("gallery", "collage"), S("gift", "cards"), S("rsvp", "card", true), S("closing", "poster")]),
         };
         for (var i = 0; i < templates.Length; i++)
         {

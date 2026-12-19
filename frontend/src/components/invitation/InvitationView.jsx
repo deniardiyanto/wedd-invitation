@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { assetUrl } from '../../lib/api.js';
 import { DesignCtx } from '../../lib/designCtx.js';
-import { coverOf, DEFAULT_DESIGN, motionOf, themeStyle } from '../../lib/theme.js';
+import { coverOf, DEFAULT_DESIGN, motionOf, surfaceOf, themeStyle } from '../../lib/theme.js';
 import { useMusic, useReveal } from '../../hooks/hooks.js';
 import Cover from './Cover.jsx';
 import RsvpSection from './RsvpSection.jsx';
@@ -45,7 +45,7 @@ export default function InvitationView({ data, slug, token = '', toName = '', pr
     const common = { variant: s.variant, title: s.title || undefined };
     switch (s.type) {
       case 'hero': return <Hero key={s.type} settings={settings} firstDate={firstDate} variant={s.variant} />;
-      case 'quote': return <Quote key={s.type} settings={settings} />;
+      case 'quote': return <Quote key={s.type} settings={settings} variant={s.variant} />;
       case 'couple': return <Couple key={s.type} settings={settings} {...common} />;
       case 'story': return <Story key={s.type} items={story} {...common} />;
       case 'events': return <Events key={s.type} settings={settings} events={events} options={s.options} {...common} />;
@@ -64,7 +64,8 @@ export default function InvitationView({ data, slug, token = '', toName = '', pr
   return (
     <DesignCtx.Provider value={ctx}>
       <div className="stage" style={style} data-template={design.template?.key} data-theme={design.theme?.key}
-        data-motion={motionOf(design.theme?.tokens)} data-cover={coverOf(design.theme?.tokens)}>
+        data-motion={motionOf(design.theme?.tokens)} data-cover={coverOf(design.theme?.tokens)}
+        data-surface={surfaceOf(design.theme?.tokens)}>
         {/* Latar desktop: layar lebar menampilkan panel pasangan di samping kolom undangan. */}
         <aside className="desk-side" aria-hidden="true" style={photo ? { '--side-photo': `url("${photo}")` } : undefined}>
           <div>

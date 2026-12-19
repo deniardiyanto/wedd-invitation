@@ -117,6 +117,17 @@ public class DesignTests(ApiFactory factory)
         Assert.Equal("split", tokens.GetProperty("coverEffect").GetString());
     }
 
+    [Fact]
+    public async Task Catalog_HasZineTemplate_WithBrutalSurface()
+    {
+        var cat = await Json(await NewClient().GetAsync("/api/public/catalog"));
+        var zine = cat.GetProperty("templates").EnumerateArray().First(t => t.GetProperty("key").GetString() == "zine");
+        Assert.Equal("poster", zine.GetProperty("sections")[0].GetProperty("variant").GetString());
+        var theme = cat.GetProperty("themes").EnumerateArray().First(t => t.GetProperty("key").GetString() == "newsprint-pop");
+        Assert.Equal("brutal", theme.GetProperty("tokens").GetProperty("surface").GetString());
+        Assert.Equal("stamp", theme.GetProperty("tokens").GetProperty("motion").GetString());
+    }
+
     [Theory]
     [InlineData("shake", "slide")]
     [InlineData("fade", "explode")]

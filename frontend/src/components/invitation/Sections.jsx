@@ -10,6 +10,26 @@ import { Ornament, SectionTitle } from './Chrome.jsx';
 
 export function Hero({ settings, firstDate, variant = 'overlay' }) {
   const photo = assetUrl(settings.coverPhotoUrl);
+  if (variant === 'poster') {
+    const date = firstDate ? dateParts(firstDate) : null;
+    const line = `${settings.brideName} ✱ ${settings.groomName} ✱ ${date ? date.short : 'Save the date'} ✱ `;
+    const track = line.repeat(6);
+    return (
+      <section id="home" className="sec hero hero-poster">
+        <div className="ticker" aria-hidden="true"><div className="ticker-track"><span>{track}</span><span>{track}</span></div></div>
+        <p className="poster-kicker" data-reveal>Pernikahan № {date ? date.year : ''}</p>
+        <h1 className="poster-names" data-reveal>
+          <span>{settings.brideName}</span><i aria-hidden="true">&amp;</i><span>{settings.groomName}</span>
+        </h1>
+        <figure className="poster-photo" data-reveal>
+          {photo ? <img src={photo} alt={`${settings.brideName} dan ${settings.groomName}`} /> : <span className="poster-empty" aria-hidden="true" />}
+          {date && <figcaption className="sticker"><b>{date.day}</b><span>{date.month}</span></figcaption>}
+        </figure>
+        {firstDate && <p className="poster-date" data-reveal>{formatEventDate(firstDate)}</p>}
+        <div className="ticker ticker-b" aria-hidden="true"><div className="ticker-track"><span>{track}</span><span>{track}</span></div></div>
+      </section>
+    );
+  }
   if (variant === 'framed') {
     return (
       <section id="home" className="sec hero hero-framed">
@@ -40,10 +60,10 @@ export function Hero({ settings, firstDate, variant = 'overlay' }) {
   );
 }
 
-export function Quote({ settings }) {
+export function Quote({ settings, variant = 'centered' }) {
   if (!settings.quoteText) return null;
   return (
-    <section className="sec quote" data-reveal>
+    <section className={`sec quote quote-${variant}`} data-reveal>
       <Ornament />
       <blockquote>
         <p>&ldquo;{settings.quoteText}&rdquo;</p>
@@ -94,6 +114,19 @@ export function Story({ items, variant = 'timeline', title }) {
   return (
     <section id="story" className={`sec story story-${variant}`}>
       <SectionTitle eyebrow="Perjalanan Kami">{title || 'Cerita Cinta'}</SectionTitle>
+      {variant === 'tracklist' ? (
+        <ol className="tracklist">
+          {items.map((s, i) => (
+            <li key={s.id} data-reveal>
+              <span className="no">{String(i + 1).padStart(2, '0')}</span>
+              <span className="ttl">{s.title}</span>
+              <span className="leader" aria-hidden="true" />
+              <span className="yr">{s.dateLabel}</span>
+              <p>{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      ) : (
       <ol className={variant === 'cards' ? 'story-cards' : 'timeline'}>
         {items.map((s) => (
           <li key={s.id} data-reveal>
@@ -104,6 +137,7 @@ export function Story({ items, variant = 'timeline', title }) {
           </li>
         ))}
       </ol>
+      )}
     </section>
   );
 }
@@ -140,6 +174,31 @@ export function Events({ settings, events, variant = 'cards', title: heading, op
       <div className="event-list">
         {events.map((e) => {
           const map = safeHttpUrl(e.mapUrl);
+          const actions = (
+            <div className="actions">
+              {showMap && map && <a className="btn btn-sm" href={map} target="_blank" rel="noopener noreferrer">Lihat Peta</a>}
+              <a className="btn btn-sm btn-ghost" href={googleCalendarUrl(e, title)} target="_blank" rel="noopener noreferrer">
+                Tambah ke Kalender
+              </a>
+            </div>
+          );
+          if (variant === 'ticket') {
+            const p = dateParts(e.eventDate);
+            return (
+              <article key={e.id} className="event-card ticket" data-reveal>
+                <div className="stub" aria-hidden="true"><b>{p.day}</b><span>{p.month.slice(0, 3)}</span><i>{p.year}</i></div>
+                <div className="ticket-body">
+                  <p className="admit">Admit {String(e.sortOrder || 1).padStart(2, '0')}</p>
+                  <h3 className="script">{e.title}</h3>
+                  <p className="event-date">{formatEventDate(e.eventDate)}</p>
+                  <p className="event-time">{formatTimeRange(e.startTime, e.endTime, settings.timeZoneLabel)}</p>
+                  <p className="venue">{e.venueName}</p>
+                  <p className="address">{e.address}</p>
+                  {actions}
+                </div>
+              </article>
+            );
+          }
           return (
             <article key={e.id} className="event-card" data-reveal>
               <h3 className="script">{e.title}</h3>
@@ -147,12 +206,7 @@ export function Events({ settings, events, variant = 'cards', title: heading, op
               <p className="event-time">{formatTimeRange(e.startTime, e.endTime, settings.timeZoneLabel)}</p>
               <p className="venue">{e.venueName}</p>
               <p className="address">{e.address}</p>
-              <div className="actions">
-                {showMap && map && <a className="btn btn-sm" href={map} target="_blank" rel="noopener noreferrer">Lihat Peta</a>}
-                <a className="btn btn-sm btn-ghost" href={googleCalendarUrl(e, title)} target="_blank" rel="noopener noreferrer">
-                  Tambah ke Kalender
-                </a>
-              </div>
+              {actions}
             </article>
           );
         })}
@@ -280,7 +334,7 @@ export function Gift({ settings, gifts, title }) {
 // ---------- Penutup ----------
 
 export function Closing({ settings, variant = 'photo' }) {
-  const photo = variant === 'plain' ? '' : assetUrl(settings.closingPhotoUrl);
+  const photo = variant === 'plain' || variant === 'poster' ? '' : assetUrl(settings.closingPhotoUrl);
   return (
     <section className={`sec closing closing-${variant}`}>
       {photo && <img className="closing-photo" src={photo} alt="" loading="lazy" data-reveal />}
@@ -293,7 +347,9 @@ export function Closing({ settings, variant = 'photo' }) {
         )}
         {settings.closingText && <p className="lead">{settings.closingText}</p>}
         <p className="eyebrow">Kami yang berbahagia,</p>
-        <p className="script closing-names">{settings.brideName} &amp; {settings.groomName}</p>
+        {variant === 'poster'
+          ? <p className="poster-names closing-poster-names"><span>{settings.brideName}</span><i aria-hidden="true">&amp;</i><span>{settings.groomName}</span></p>
+          : <p className="script closing-names">{settings.brideName} &amp; {settings.groomName}</p>}
       </div>
     </section>
   );

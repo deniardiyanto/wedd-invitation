@@ -12,9 +12,9 @@ public record TemplateDefinition(List<SectionDef> Sections);
 public record ThemeColors(
     string Ivory, string Paper, string Soft, string Ink, string Muted, string Accent, string AccentDeep, string Ornament);
 public record ThemeFonts(string Heading, string Script, string Body);
-/// <summary>Motion = gaya animasi muncul saat scroll; CoverEffect = efek saat cover dibuka. Null = bawaan (rise / slide).</summary>
+/// <summary>Motion = animasi muncul saat scroll; CoverEffect = efek buka cover; Surface = gaya kartu/tombol (soft|flat|brutal). Null = bawaan.</summary>
 public record ThemeTokens(ThemeColors Colors, ThemeFonts Fonts, int Radius, string ButtonShape, string Ornament,
-    string? Motion = null, string? CoverEffect = null);
+    string? Motion = null, string? CoverEffect = null, string? Surface = null);
 
 public class SectionConfig
 {
@@ -43,15 +43,15 @@ public static class DesignRules
     /// <summary>Urutan bagian yang mungkin dipakai + varian yang didukung frontend.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> SectionVariants = new Dictionary<string, string[]>
     {
-        ["hero"] = ["overlay", "split", "minimal", "framed"],
-        ["quote"] = ["centered"],
-        ["couple"] = ["cards", "inline"],
-        ["story"] = ["timeline", "cards"],
-        ["events"] = ["cards", "list"],
-        ["gallery"] = ["masonry", "grid"],
+        ["hero"] = ["overlay", "split", "minimal", "framed", "poster"],
+        ["quote"] = ["centered", "pull"],
+        ["couple"] = ["cards", "inline", "polaroid"],
+        ["story"] = ["timeline", "cards", "tracklist"],
+        ["events"] = ["cards", "list", "ticket"],
+        ["gallery"] = ["masonry", "grid", "collage"],
         ["gift"] = ["cards"],
         ["rsvp"] = ["card"],
-        ["closing"] = ["photo", "plain"],
+        ["closing"] = ["photo", "plain", "poster"],
     };
 
     /// <summary>Opsi per bagian yang boleh diatur customer (semua boolean).</summary>
@@ -62,13 +62,14 @@ public static class DesignRules
     };
 
     public static readonly string[] ColorKeys = ["ivory", "paper", "soft", "ink", "muted", "accent", "accentDeep", "ornament"];
-    public static readonly string[] HeadingFonts = ["cormorant", "playfair", "lora", "baskerville", "inter", "cinzel"];
+    public static readonly string[] HeadingFonts = ["cormorant", "playfair", "lora", "baskerville", "inter", "cinzel", "anton"];
     public static readonly string[] ScriptFonts = ["pinyon", "greatvibes", "dancing", "none"];
-    public static readonly string[] BodyFonts = ["jost", "inter", "montserrat", "lora"];
+    public static readonly string[] BodyFonts = ["jost", "inter", "montserrat", "lora", "spacemono"];
     public static readonly string[] ButtonShapes = ["pill", "rounded", "square"];
-    public static readonly string[] Ornaments = ["floral", "line", "dots", "gunungan", "none"];
-    public static readonly string[] Motions = ["none", "fade", "rise", "zoom", "blur"];
-    public static readonly string[] CoverEffects = ["slide", "fade", "split"];
+    public static readonly string[] Ornaments = ["floral", "line", "dots", "gunungan", "burst", "none"];
+    public static readonly string[] Motions = ["none", "fade", "rise", "zoom", "blur", "stamp"];
+    public static readonly string[] CoverEffects = ["slide", "fade", "split", "wipe"];
+    public static readonly string[] Surfaces = ["soft", "flat", "brutal"];
 
     private static readonly Regex Hex = new("^#[0-9a-fA-F]{6}$", RegexOptions.Compiled);
     private static readonly Regex KeyRx = new("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.Compiled);
@@ -117,6 +118,7 @@ public static class DesignRules
         if (!Ornaments.Contains(t.Ornament)) errors.Add("Ornamen tidak tersedia.");
         if (t.Motion is not null && !Motions.Contains(t.Motion)) errors.Add("Gaya animasi tidak tersedia.");
         if (t.CoverEffect is not null && !CoverEffects.Contains(t.CoverEffect)) errors.Add("Efek cover tidak tersedia.");
+        if (t.Surface is not null && !Surfaces.Contains(t.Surface)) errors.Add("Gaya permukaan tidak tersedia.");
         return errors;
     }
 
