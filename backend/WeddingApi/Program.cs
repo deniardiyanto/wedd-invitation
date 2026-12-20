@@ -44,6 +44,14 @@ builder.Services.AddScoped<InvitationScopeFilter>();
 builder.Services.AddScoped<BypassScopeFilter>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<DesignService>();
+builder.Services.AddScoped<PlanService>();
+
+// ---------- Pembayaran ----------
+// Penyedia asli didaftarkan di sini sebagai IPaymentProvider tambahan, lalu dipilih lewat Payments:Provider.
+builder.Services.AddSingleton<MockPaymentProvider>();
+builder.Services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<MockPaymentProvider>());
+builder.Services.AddSingleton<PaymentGateway>();
+builder.Services.AddScoped<PaymentProcessor>();
 
 // ---------- Auth (JWT) ----------
 builder.Services.Configure<JwtOptions>(config.GetSection("Jwt"));
@@ -126,6 +134,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<PaymentGateway>(); // gagal cepat bila penyedia salah atau tiruan di produksi
 
 // ---------- Inisialisasi database & seed ----------
 using (var scopeHolder = app.Services.CreateScope())
@@ -154,6 +163,14 @@ using (var scopeHolder = app.Services.CreateScope())
         {
             throw new InvalidOperationException(
                 "Database masih berisi skema Fase 1 (tanpa katalog template). Hapus database lalu jalankan ulang, " +
+                "mis. untuk Docker lokal: 'docker compose down -v' lalu 'docker compose up -d'.");
+        }
+        // Skema Fase 2 (tanpa paket/transaksi) juga tidak bisa di-upgrade otomatis.
+        if (db.Database.IsNpgsql() &&
+            await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('public.invitations') IS NOT NULL AND to_regclass('public.plans') IS NULL AS \"Value\"").SingleAsync())
+        {
+            throw new InvalidOperationException(
+                "Database masih berisi skema Fase 2 (tanpa paket dan transaksi). Hapus database lalu jalankan ulang, " +
                 "mis. untuk Docker lokal: 'docker compose down -v' lalu 'docker compose up -d'.");
         }
         await db.Database.EnsureCreatedAsync();

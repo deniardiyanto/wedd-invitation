@@ -14,9 +14,12 @@ import DesignPage from './DesignPage.jsx';
 import PreviewPage from './PreviewPage.jsx';
 import GuestsPage from './GuestsPage.jsx';
 import { RsvpPage, WishesPage } from './ResponsesPages.jsx';
+import BillingPage from './BillingPage.jsx';
+import PayMockPage from './PayMockPage.jsx';
 
 const LINKS = [
   ['/app', 'Undangan saya', true],
+  ['/app/billing', 'Paket & Tagihan'],
   ['/app/account', 'Akun'],
 ];
 
@@ -31,6 +34,8 @@ export default function CustomerApp() {
         <Route element={<RequireAuth role="CustomerAdmin"><Outlet /></RequireAuth>}>
           <Route element={<Layout />}>
             <Route index element={<InvitationsPage />} />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="bayar/:orderId" element={<PayMockPage />} />
             <Route path="account" element={<AccountPage />} />
             <Route path="invitations/:invitationId" element={<InvitationShellProvider />}>
               <Route element={<InvitationFrame />}>

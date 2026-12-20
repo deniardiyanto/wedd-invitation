@@ -9,7 +9,7 @@ using WeddingApi.Services;
 namespace WeddingApi.Controllers;
 
 [Route("api/app/invitations/{invitationId:int}/guests")]
-public class AppGuestsController(AppDbContext db, TenantScope scope, AuditService audit, IConfiguration config)
+public class AppGuestsController(AppDbContext db, TenantScope scope, AuditService audit, PlanService plans)
     : InvitationControllerBase(db, scope)
 {
     [HttpGet]
@@ -95,13 +95,9 @@ public class AppGuestsController(AppDbContext db, TenantScope scope, AuditServic
         return ToDto(g);
     }
 
-    // Batas sementara sampai fitur paket (Plan) tersedia; diperiksa di server.
-    private async Task<ActionResult?> OverLimit(int invitationId, int adding, CancellationToken ct)
-    {
-        var max = config.GetValue("Limits:MaxGuestsPerInvitation", 500);
-        var current = await Db.Guests.CountAsync(g => g.InvitationId == invitationId, ct);
-        return current + adding > max ? Fail(409, $"Batas {max} tamu per undangan tercapai.") : null;
-    }
+    // Batas ditentukan paket tenant; diperiksa di server.
+    private async Task<ActionResult?> OverLimit(int invitationId, int adding, CancellationToken ct) =>
+        await plans.CheckGuestsAsync(TenantId, invitationId, adding, ct) is { } msg ? PlanLimit(msg) : null;
 
     private Guest NewGuest(int invitationId, GuestInput i) => new()
     {

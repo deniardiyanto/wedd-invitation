@@ -81,7 +81,7 @@ Slug: 3–50 karakter, huruf kecil/angka/strip, unik se-platform, kata cadangan 
 
 Transisi status: `Draft→{Published,Archived}`, `Published→{Disabled,Archived}`, `Disabled→{Published,Archived}`, `Archived→{Draft}`; lainnya `409`. Menerbitkan butuh nama kedua mempelai dan minimal satu acara (`400`).
 
-Batas sementara dari konfigurasi (akan diganti batas per paket pada Fase 3): `Limits__MaxInvitationsPerTenant` (undangan non-arsip), `Limits__MaxGuestsPerInvitation`, `Limits__MaxPhotosPerInvitation`; melampaui → `409`.
+Batas ditentukan paket tenant (lihat bagian Paket, tagihan, pembayaran); melampaui → `409` + `code:"plan_limit"`.
 
 ## Customer: tampilan, pratinjau, terbit (`/api/app/invitations/{invitationId}/…`)
 
@@ -125,7 +125,7 @@ Tipe file diverifikasi dari isi (magic bytes). Kunci storage berawalan `t{tenant
 | Metode | Path | Keterangan |
 |---|---|---|
 | GET | `…/guests?search=&page=1&pageSize=20` | `{ items:[{ id,name,slug,phone,group,maxGuests,createdAt,attending,guestCount }], total, page, pageSize }` |
-| POST | `…/guests` | `{ name, phone?, group?, maxGuests }`; `409` bila batas tamu tercapai. |
+| POST | `…/guests` | `{ name, phone?, group?, maxGuests }`; `409` + `code:"plan_limit"` bila batas tamu paket tercapai. |
 | POST | `…/guests/bulk` | `{ guests:[…] }` (maks 500) → `{ created }` |
 | PUT / DELETE | `…/guests/{id}` | Id tamu hanya berlaku di undangan pada rute. |
 | POST | `…/guests/{id}/regenerate-link` | Token baru; tautan lama mati. |
@@ -167,5 +167,33 @@ Validasi katalog (daftar putih di `DesignRules`): jenis bagian `hero, quote, cou
 ## File statis (provider Local)
 `GET /uploads/…` hanya aktif bila `Storage__Provider=Local`. Dengan `S3`, URL mengarah ke `Storage__S3__PublicBaseUrl`.
 
+## Paket, tagihan, pembayaran (Fase 3a)
+
+**Batas paket** diperiksa di backend dan dijawab `409` dengan `{ title, code:"plan_limit" }`: membuat undangan (`MaxInvitations`, undangan yang diarsipkan tidak dihitung), menambah tamu satu/banyak (`MaxGuestsPerInvitation`), mengunggah foto galeri (`MaxPhotosPerInvitation`), memilih template/tema premium baru di `PUT …/design`, serta menerbitkan/menerbitkan ulang desain yang memakai template/tema premium (`AllowPremiumTemplates`). Paket efektif = langganan `Active` yang `StartsAt ≤ sekarang < EndsAt`; selain itu paket `free`. Undangan yang sudah terbit tidak dicabut saat paket berakhir.
+
+Publik: `GET /api/public/plans` (paket aktif).
+
+Customer (`/api/app/billing`):
+
+| Metode | Path | Keterangan |
+|---|---|---|
+| GET | `/plans` | Paket aktif. |
+| GET | `/` | `{ plan, isFree, startsAt, endsAt, invitationsUsed, provider, mockProvider }` |
+| POST | `/checkout` | `{ planKey }` → pesanan `{ id, invoiceNo, planKey, amountIdr, status, expiresAt, payUrl, … }`. Nominal selalu dari server; paket gratis `409`; pesanan tertunda yang sama dipakai ulang. |
+| GET | `/orders`, `/orders/{id}` | Hanya pesanan tenant sendiri (`404` untuk milik tenant lain). Pesanan tertunda yang lewat `expiresAt` menjadi `Expired`. |
+| POST | `/orders/{id}/simulate` | `{ outcome: paid\|failed\|expired }`. HANYA penyedia tiruan (selain itu `404`). Mengirim notifikasi bertanda tangan ke jalur webhook yang sama; status tidak diubah langsung. |
+
+Webhook: `POST /api/payments/webhook/{provider}` (anonim, isi mentah). Urutan di backend: verifikasi tanda tangan (`400` bila salah) → idempotensi per `(provider, eventId)` (duplikat dijawab `200 Duplicate`) → cocokkan referensi pesanan → cocokkan nominal (`422` bila beda) → hanya pesanan `Pending` yang boleh berubah → bila `Paid`, aktifkan langganan. Paket sama diperpanjang (`EndsAt` + durasi); paket lain mengakhiri yang lama dan mulai sekarang (tanpa prorata). Penyedia tiruan menandatangani isi dengan HMAC-SHA256 di header `X-Mock-Signature`.
+
+Platform (`/api/platform`, Super Admin):
+
+| Metode | Path | Keterangan |
+|---|---|---|
+| GET / POST | `/plans` | Semua paket / buat paket. `key` unik, huruf kecil. |
+| PUT | `/plans/{id}` | Ubah (kunci tetap). Paket `free` harus gratis dan tidak boleh dinonaktifkan; paket berbayar wajib `durationDays > 0`. Harga baru tidak mengubah pesanan yang sudah ada. |
+| GET | `/orders?status=&search=&page=&pageSize=` | Transaksi semua tenant. |
+| GET | `/orders/export.csv?status=` | CSV (maks 5000 baris; sel berawalan `= + - @` diberi apostrof). |
+| GET | `/reports/revenue` | `{ revenueIdr, paidOrders, pendingOrders, failedOrders, expiredOrders, activeSubscriptions, byPlan[], byMonth[] }` |
+
 ## Belum ada (fase berikutnya)
-Paket, batas per paket, pembayaran, transaksi, laporan, domain khusus (Fase 3).
+Penyedia pembayaran asli (Midtrans/Xendit), domain khusus, dan pemberian paket manual oleh Super Admin.

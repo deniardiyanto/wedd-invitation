@@ -10,7 +10,7 @@ namespace WeddingApi.Controllers;
 
 /// <summary>Pilihan tampilan (template, tema, pengaturan bagian) dan pratinjau untuk satu undangan milik tenant.</summary>
 [Route("api/app/invitations/{invitationId:int}")]
-public class AppDesignController(AppDbContext db, TenantScope scope, AuditService audit, DesignService design)
+public class AppDesignController(AppDbContext db, TenantScope scope, AuditService audit, DesignService design, PlanService plans)
     : InvitationControllerBase(db, scope)
 {
     private ActionResult Problems(IEnumerable<string> errors, string field)
@@ -51,6 +51,11 @@ public class AppDesignController(AppDbContext db, TenantScope scope, AuditServic
             if (t is null) return Problems(["Tema tidak tersedia."], "themeKey");
             theme = t;
         }
+
+        // Memilih template/tema premium BARU butuh paket yang mengizinkan. Pilihan lama dibiarkan (tidak memaksa turun desain saat paket berakhir).
+        var newTemplatePremium = version.Template!.IsPremium && version.Id != d.TemplateVersionId;
+        var newThemePremium = theme.IsPremium && theme.Id != d.ThemeId;
+        if (await plans.CheckPremiumChoiceAsync(TenantId, newTemplatePremium, newThemePremium, ct) is { } premium) return PlanLimit(premium);
 
         var overrides = new DesignOverrides { Colors = input.ColorOverrides ?? [] };
         var errors = DesignRules.ValidateOverrides(overrides);

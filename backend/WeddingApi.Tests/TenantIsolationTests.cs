@@ -27,6 +27,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         Set("Seed__AdminPassword", SuperAdminPassword);
         Set("Seed__SampleData", "false");
         Set("RateLimiting__Enabled", "false");
+        Set("Payments__Provider", "mock");
+        Set("Payments__Mock__Secret", "test-mock-secret");
         Set("Storage__Local__Path", Path.Combine(_dir, "uploads"));
         Set("Cors__AllowedOrigins__0", "http://localhost:5173");
     }

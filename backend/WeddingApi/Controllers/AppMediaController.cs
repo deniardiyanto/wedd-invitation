@@ -12,7 +12,7 @@ namespace WeddingApi.Controllers;
 [EnableRateLimiting("upload")]
 public class AppMediaController(
     AppDbContext db, TenantScope scope, IPhotoStorage storage, AuditService audit,
-    IConfiguration config, ILogger<AppMediaController> logger) : InvitationControllerBase(db, scope)
+    PlanService plans, ILogger<AppMediaController> logger) : InvitationControllerBase(db, scope)
 {
     private const long MaxImageBytes = 8 * 1024 * 1024;
     private const long MaxAudioBytes = 10 * 1024 * 1024;
@@ -29,9 +29,7 @@ public class AppMediaController(
     [RequestSizeLimit(12_000_000)]
     public async Task<ActionResult<PhotoDto>> UploadPhoto(int invitationId, IFormFile file, [FromForm] string? caption, CancellationToken ct)
     {
-        var max = config.GetValue("Limits:MaxPhotosPerInvitation", 40);
-        if (await Db.Photos.CountAsync(p => p.InvitationId == invitationId, ct) >= max)
-            return Fail(409, $"Batas {max} foto galeri tercapai.");
+        if (await plans.CheckPhotosAsync(TenantId, invitationId, ct) is { } limit) return PlanLimit(limit);
 
         var stored = await SaveAsync(file, UploadKind.Image, invitationId, "gallery", ct);
         if (stored is null) return ValidationProblem(ModelState);

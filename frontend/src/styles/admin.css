@@ -155,3 +155,30 @@ button.adm-choice { cursor: pointer; }
 .wa-chips .adm-btn { font-family: ui-monospace, monospace; }
 .wa-preview { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #e7f6dc; border: 1px solid #c6e4b3; }
 .wa-preview pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 inherit; font-family: inherit; color: #1d2b17; }
+
+/* Paket, tagihan, laporan */
+.adm-h2 { font: 600 20px var(--serif, inherit); margin: 22px 0 10px; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.plan-card { display: grid; gap: 8px; align-content: start; margin: 0; }
+.plan-card.current { border-color: var(--a-brand); box-shadow: 0 0 0 2px rgba(142, 74, 85, 0.15); }
+.plan-card h3 { margin: 0; font-size: 18px; }
+.plan-price { margin: 0; font: 600 26px/1.1 var(--serif, inherit); color: var(--a-brand); }
+.plan-price small { font: 400 13px sans-serif; color: var(--a-muted); }
+.plan-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.plan-facts li::before { content: '\2713  '; color: var(--a-ok); }
+.plan-facts li.off { color: var(--a-muted); }
+.plan-facts li.off::before { content: '\2013  '; color: var(--a-muted); }
+.pay-card { max-width: 520px; }
+.pay-amount { font: 600 34px/1 var(--serif, inherit); margin: 6px 0; color: var(--a-brand); }
+.pay-demo { border: 1px dashed var(--a-brand-2); border-radius: 12px; padding: 12px 14px; margin: 12px 0; background: #fbf3f4; }
+.pay-demo p { margin: 6px 0 10px; }
+.adm-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.adm-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.adm-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.adm-filters .adm-search { flex: 1 1 220px; margin: 0; }
+.adm-filters select { padding: 9px 10px; border: 1px solid var(--a-line); border-radius: 10px; background: #fff; }
+.adm-stat strong.money { font-size: 24px; }
+.rev-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rev-bars li { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 10px; font-size: 14px; }
+.rev-bars i { display: block; height: 14px; background: var(--a-brand-2); border-radius: 4px; }
+@media (max-width: 560px) { .adm-grid2 { grid-template-columns: 1fr; } .rev-bars li { grid-template-columns: 60px 1fr; } .rev-bars b { grid-column: 1 / -1; } }

@@ -117,3 +117,20 @@ Merupakan kehormatan bagi kami bila Anda berkenan hadir. Terima kasih.`;
 export function fillTemplate(template, vars) {
   return String(template || '').replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? '') : m));
 }
+
+/** Rupiah bulat: 99000 -> "Rp 99.000". Nilai 0 -> "Gratis". */
+export function formatIdr(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '';
+  if (v === 0) return 'Gratis';
+  return 'Rp ' + Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Lama langganan dalam teks: 365 -> "1 tahun", 30 -> "30 hari". */
+export function formatDuration(days) {
+  const d = Number(days);
+  if (!d || d <= 0) return 'tanpa batas waktu';
+  if (d % 365 === 0) return `${d / 365} tahun`;
+  if (d % 30 === 0 && d >= 60) return `${d / 30} bulan`;
+  return `${d} hari`;
+}

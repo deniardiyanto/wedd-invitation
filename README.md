@@ -13,19 +13,30 @@ Desain dan teks orisinal. Alur pengalaman mengikuti referensi (cover → hero �
 - **Siklus hidup**: Draft → Published → Disabled → Archived (restore ke Draft). Halaman publik hanya melayani `Published` milik tenant aktif.
 - **Isolasi tenant berlapis** (bagian 1a), diuji di `TenantScopeTests` (level EF) dan `TenantIsolationTests` (level HTTP).
 - **Panel Super Admin** `/platform`: ringkasan, daftar tenant (tangguhkan/aktifkan), log audit.
-- **Batas sementara** dari konfigurasi (`Limits__*`) sampai ada Paket (Fase 3).
-- **Belum ada**: paket, pembayaran, laporan, domain khusus (Fase 3).
+- **Belum ada**: penyedia pembayaran asli, domain khusus (sisa Fase 3).
+
+### Fase 3a: paket, batas, transaksi (penyedia tiruan)
+- **Paket** (`free`, `basic`, `premium` sebagai contoh; harga dan batas bebas diubah Super Admin di panel Platform > Paket). Batas undangan, tamu per undangan, foto per undangan, dan akses template/tema premium **diperiksa di backend** (`409` + `code: plan_limit`), bukan hanya disembunyikan di UI.
+- **Langganan**: paket efektif = langganan aktif yang belum berakhir, selain itu `free`. Berakhir = batas turun ke paket gratis untuk penambahan baru; data dan undangan yang sudah terbit tidak dihapus.
+- **Checkout dan transaksi**: harga selalu dari server. Status pesanan berubah **hanya** lewat notifikasi penyedia yang lolos verifikasi tanda tangan, nominal cocok, dan belum pernah diproses (idempotent). Pesanan lunas tidak bisa dibuka kembali notifikasi susulan.
+- **Penyedia tiruan** (`Payments__Provider=mock`) untuk pengembangan: halaman `/app/bayar/{id}` memiliki tombol "Simulasikan bayar berhasil", yang membuat backend memproses notifikasi bertanda tangan lewat jalur yang sama dengan webhook asli. Backend menolak start dengan penyedia tiruan di luar Development kecuali `Payments__AllowMockInProduction=true`. Penyedia asli cukup mengimplementasikan `IPaymentProvider` (`Services/Payments.cs`) dan mendaftarkannya di `Program.cs`; logika langganan tidak berubah.
+- **Panel Platform**: Paket (CRUD), Transaksi (filter, cari, unduh CSV), Laporan (pendapatan total, per paket, per bulan).
+- Template/tema bawaan `jawa`, `zine`, dan tema soga-gold, gunungan-mono, newsprint-pop, riso-duo ditandai premium (hanya untuk database baru; di database lama atur lewat panel katalog).
+- **Skema berubah**: database dari Fase 2 perlu di-reset sekali (`docker compose down -v && docker compose up -d`).
 
 ### Fase 2: template, tema, versi terbit
 
-- **Template** menentukan *susunan dan jenis bagian* (hero, kutipan, mempelai, cerita, acara, galeri, hadiah, RSVP, penutup) beserta *varian* tiap bagian (mis. hero `overlay|split|minimal`). **Tema** menentukan *tampilan*: warna, huruf, sudut, bentuk tombol, ornamen. Seed awal (orisinal): template Classic, Floral, Modern Minimal, Traditional dan 6 tema.
+- **Template** menentukan *susunan dan jenis bagian* (hero, kutipan, mempelai, cerita, acara, galeri, hadiah, RSVP, penutup) beserta *varian* tiap bagian (mis. hero `overlay|split|minimal`). **Tema** menentukan *tampilan*: warna, huruf, sudut, bentuk tombol, ornamen. Seed awal (orisinal): template Classic, Floral, Modern Minimal, Traditional, **Javanese** dan 8 tema. Entri bawaan yang belum ada ditambahkan otomatis saat start (tanpa menimpa suntingan Super Admin).
+- **Animasi dari tema**: token `motion` (`none|fade|rise|zoom|blur|stamp`, animasi muncul saat scroll) dan `coverEffect` (`slide|fade|split|wipe`, efek buka cover) hanya memilih dari daftar putih; implementasinya CSS bawaan dan menghormati `prefers-reduced-motion`. Ornamen `gunungan` dan hero `framed` (bingkai lengkung + monogram) adalah gambar orisinal, terinspirasi nuansa Jawa, bukan salinan situs mana pun.
+- **Tamu dan WhatsApp**: halaman Tamu punya tombol **Teks WhatsApp** untuk mengedit pesan undangan. Penanda `{nama}`, `{kelompok}`, `{mempelai}`, `{tautan}` diganti otomatis per tamu, ada pratinjau langsung dan tombol kembali ke bawaan. Tombol WhatsApp di tiap baris membuka chat ke nomor tamu; tamu tanpa nomor memakai "Bagikan ke WA" (pilih kontak sendiri). Teks pesan disimpan di peramban admin (per undangan), bukan di server.
+- **Template "Zine / Poster"** (`zine`, tema `newsprint-pop` dan `riso-duo`): gaya poster cetak anti-mainstream — hero huruf raksasa dengan pita teks berjalan, foto duotone dan stiker tanggal, kutipan besar bergaris stabilo, polaroid miring, cerita berbentuk tracklist, acara berbentuk tiket sobek, galeri kolase. Token tema baru `surface` (`soft|flat|brutal`) mengatur garis tebal dan bayangan keras. Pratinjau di `/preview/template/zine`; pilih lewat tab "Tampilan". Seed menambahkannya ke database lama otomatis (tanpa reset).
 - **Tanpa kode bebas**: template dan tema hanyalah data (JSON) yang divalidasi dengan daftar putih (`Services/DesignRules.cs`): jenis bagian + varian, warna `#RRGGBB`, font dari daftar, enum. Frontend memetakan `type`+`variant` ke komponen bawaan dan token ke variabel CSS (`lib/theme.js`), dan mengabaikan nilai di luar daftar putih. Tidak ada HTML/CSS/JS dari data.
 - **Versi template tidak bisa diubah**: perubahan = versi baru. Undangan tetap di versi yang dicatat sampai customer memilih *Pilih versi terbaru* lalu menerbitkan ulang. Menarik versi / mengarsipkan template hanya menyembunyikannya dari pilihan baru.
 - **Draft vs terbit**: customer mengedit *draft*. Saat menerbitkan, backend membuat **snapshot beku** (isi + desain final + token tema) di `invitation_publications`; halaman publik hanya membaca snapshot terbaru. Mengedit draft, template, atau tema tidak mengubah undangan yang tayang sampai **Terbitkan perubahan**. Hash isi dipakai untuk menandai "ada perubahan yang belum diterbitkan". 20 terbitan terakhir disimpan.
 - **Customer**: tab **Tampilan** (pilih template dengan pratinjau, tema, penimpaan warna, aktif/nonaktif + judul + opsi per bagian), **Pratinjau draft** (`/app/invitations/{id}/preview`), pratinjau katalog publik (`/preview/template/{key}`).
 - **Super Admin**: menu **Template** (buat, ubah, arsipkan, versi baru, tarik versi) dan **Tema** (buat, ubah, arsipkan, pratinjau langsung).
 - Yang tetap dibaca langsung (bukan snapshot): data tamu dan RSVP/ucapan, moderasi ucapan.
-- Keterbatasan: foto yang dihapus dari galeri sebelum terbit ulang akan rusak di halaman tayang (file sudah terhapus); label premium pada template/tema hanya penanda, belum dibatasi (Fase 3).
+- Keterbatasan: foto yang dihapus dari galeri sebelum terbit ulang akan rusak di halaman tayang (file sudah terhapus); label premium pada template/tema dibatasi oleh paket (Fase 3a).
 
 > **Database lama tidak kompatibel.** Skema berubah (Fase 2 menambah tabel katalog/desain/terbitan, dan `EnsureCreated` tidak menambah tabel ke database yang sudah ada). Bila Anda sudah menjalankan versi sebelumnya: `docker compose down -v && docker compose up -d` lalu jalankan ulang backend (backend akan berhenti dengan pesan jelas jika menemukan skema lama).
 
@@ -258,6 +269,6 @@ Alternatif tanpa Docker: `dotnet publish -c Release` lalu jalankan `WeddingApi.d
 
 ## 10. Lanjutan yang bisa diminta
 
-Fase 3 (paket, batas per paket, pembayaran, transaksi, laporan, domain khusus). Selain itu:
+Sisa Fase 3 (penyedia pembayaran asli, domain khusus, pemberian paket manual). Selain itu:
 
 Bagian yang sengaja belum dibuat agar isi tetap fokus: (1) migrasi EF awal + CI GitHub Actions, (2) tes integrasi API dan e2e Playwright, (3) pratinjau Open Graph dinamis per tamu lewat Vercel function, (4) multi-admin dengan peran, (5) tema warna yang bisa dipilih dari CMS.

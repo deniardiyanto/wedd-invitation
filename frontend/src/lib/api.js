@@ -34,7 +34,9 @@ function parseProblem(status, body) {
   let message = body?.title || first || 'Terjadi kesalahan. Silakan coba lagi.';
   if (status === 429) message = body?.title || 'Terlalu banyak permintaan. Coba lagi sebentar lagi.';
   if (status >= 500) message = 'Server sedang bermasalah. Coba lagi nanti.';
-  return new ApiError(status, message, fields);
+  const err = new ApiError(status, message, fields);
+  err.code = body?.code || null; // mis. "plan_limit"
+  return err;
 }
 
 async function request(path, { method = 'GET', body, auth = false, form, signal, raw = false } = {}) {

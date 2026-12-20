@@ -29,6 +29,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantScope sc
     public DbSet<InvitationDesign> Designs => Set<InvitationDesign>();
     public DbSet<InvitationPublication> Publications => Set<InvitationPublication>();
 
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<PaymentOrder> Orders => Set<PaymentOrder>();
+    public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // ---------- Platform ----------
@@ -214,6 +219,51 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantScope sc
             e.HasIndex(x => new { x.InvitationId, x.Number }).IsUnique();
         });
         InvitationChild<InvitationPublication>(b);
+
+        // ---------- Paket, langganan, transaksi (Fase 3a) ----------
+        b.Entity<Plan>(e =>
+        {
+            e.ToTable("plans");
+            e.Property(x => x.Key).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.HasIndex(x => x.Key).IsUnique();
+        });
+
+        b.Entity<Subscription>(e =>
+        {
+            e.ToTable("subscriptions");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => new { x.TenantId, x.Status });
+            e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+        TenantFilter<Subscription>(b);
+
+        b.Entity<PaymentOrder>(e =>
+        {
+            e.ToTable("payment_orders");
+            e.Property(x => x.InvoiceNo).HasMaxLength(40);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Provider).HasMaxLength(30);
+            e.Property(x => x.ProviderRef).HasMaxLength(120);
+            e.Property(x => x.PayUrl).HasMaxLength(600);
+            e.HasIndex(x => x.InvoiceNo).IsUnique();
+            e.HasIndex(x => new { x.Provider, x.ProviderRef }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+        TenantFilter<PaymentOrder>(b);
+
+        b.Entity<PaymentEvent>(e =>
+        {
+            e.ToTable("payment_events");
+            e.Property(x => x.Provider).HasMaxLength(30);
+            e.Property(x => x.EventId).HasMaxLength(120);
+            e.Property(x => x.Result).HasMaxLength(30);
+            e.HasIndex(x => new { x.Provider, x.EventId }).IsUnique();
+        });
     }
 
     /// <summary>Hanya baris milik tenant aktif yang terlihat; Bypass membuka semuanya (publik/platform/seed).</summary>

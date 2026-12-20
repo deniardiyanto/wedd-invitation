@@ -9,7 +9,7 @@ namespace WeddingApi.Controllers;
 
 /// <summary>Daftar dan siklus hidup undangan milik tenant aktif (draft → terbit → nonaktif → arsip).</summary>
 [Route("api/app/invitations")]
-public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditService audit, IConfiguration config, DesignService design)
+public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditService audit, IConfiguration config, DesignService design, PlanService plans)
     : TenantControllerBase(db, scope)
 {
     private static readonly Dictionary<InvitationStatus, InvitationStatus[]> Transitions = new()
@@ -50,11 +50,8 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
     [HttpPost]
     public async Task<ActionResult<InvitationDetailDto>> Create([FromBody] InvitationCreateInput input, CancellationToken ct)
     {
-        // Batas sementara sampai fitur paket (Plan) tersedia. Diperiksa di server, bukan di UI.
-        var max = config.GetValue("Limits:MaxInvitationsPerTenant", 3);
-        var used = await Db.Invitations.CountAsync(i => i.Status != InvitationStatus.Archived, ct);
-        if (used >= max)
-            return Fail(409, $"Batas {max} undangan aktif tercapai. Arsipkan undangan lama atau tingkatkan paket.");
+        // Batas ditentukan paket tenant dan diperiksa di server, bukan di UI.
+        if (await plans.CheckInvitationAsync(TenantId, ct) is { } limit) return PlanLimit(limit);
 
         var title = input.Title.Trim();
         var requested = InvitationSlug.Normalize(input.Slug);
@@ -153,6 +150,7 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
                 ModelState.AddModelError("status", string.Join(" ", problems));
                 return ValidationProblem(ModelState);
             }
+            if (await plans.CheckPublishAsync(TenantId, id, ct) is { } premium) return PlanLimit(premium);
             // Membekukan isi + desain saat ini sebagai versi tayang (snapshot).
             try { await design.PublishAsync(inv, UserId, ct); }
             catch (CatalogEmptyException e) { return Fail(409, e.Message); }
@@ -174,6 +172,7 @@ public class AppInvitationsController(AppDbContext db, TenantScope scope, AuditS
         if (inv.Status != InvitationStatus.Published)
             return Fail(409, "Hanya undangan yang sedang terbit yang dapat diterbitkan ulang.");
 
+        if (await plans.CheckPublishAsync(TenantId, id, ct) is { } premium) return PlanLimit(premium);
         try { var pub = await design.PublishAsync(inv, UserId, ct); audit.Log("invitation.republish", nameof(Invitation), inv.Id, $"#{pub.Number}"); }
         catch (CatalogEmptyException e) { return Fail(409, e.Message); }
         inv.UpdatedAt = DateTime.UtcNow;

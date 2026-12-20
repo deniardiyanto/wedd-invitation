@@ -388,3 +388,54 @@ public class ThemeInput
     public CatalogStatus Status { get; set; } = CatalogStatus.Active;
     [Required] public ThemeTokens Tokens { get; set; } = null!;
 }
+
+// ---------- Fase 3a: paket, tagihan, transaksi ----------
+
+public record PlanDto(
+    int Id, string Key, string Name, string Description, long PriceIdr, int DurationDays,
+    int MaxInvitations, int MaxGuestsPerInvitation, int MaxPhotosPerInvitation, bool AllowPremiumTemplates,
+    bool Active, int SortOrder);
+
+public class PlanInput
+{
+    [Required, StringLength(30, MinimumLength = 2), RegularExpression("^[a-z0-9][a-z0-9-]*$", ErrorMessage = "Kunci: huruf kecil, angka, dan strip.")]
+    public string Key { get; set; } = "";
+    [Required, StringLength(60, MinimumLength = 2)] public string Name { get; set; } = "";
+    [StringLength(300)] public string Description { get; set; } = "";
+    [Range(0, 1_000_000_000)] public long PriceIdr { get; set; }
+    [Range(0, 3650)] public int DurationDays { get; set; }
+    [Range(1, 1000)] public int MaxInvitations { get; set; } = 1;
+    [Range(1, 100_000)] public int MaxGuestsPerInvitation { get; set; } = 50;
+    [Range(0, 1000)] public int MaxPhotosPerInvitation { get; set; } = 10;
+    public bool AllowPremiumTemplates { get; set; }
+    public bool Active { get; set; } = true;
+    [Range(0, 1000)] public int SortOrder { get; set; }
+}
+
+public record BillingDto(
+    PlanDto Plan, bool IsFree, DateTime? StartsAt, DateTime? EndsAt, int InvitationsUsed, string Provider, bool MockProvider);
+
+public class CheckoutInput
+{
+    [Required, StringLength(30)] public string PlanKey { get; set; } = "";
+}
+
+public class SimulateInput
+{
+    [Required, RegularExpression("^(paid|failed|expired)$", ErrorMessage = "Hasil: paid, failed, atau expired.")]
+    public string Outcome { get; set; } = "paid";
+}
+
+public record OrderDto(
+    int Id, string InvoiceNo, string PlanKey, string PlanName, long AmountIdr, OrderStatus Status,
+    DateTime CreatedAt, DateTime ExpiresAt, DateTime? PaidAt, string Provider, string? PayUrl);
+
+public record PlatformOrderDto(
+    int Id, string InvoiceNo, int TenantId, string TenantName, string PlanKey, string PlanName, long AmountIdr,
+    OrderStatus Status, DateTime CreatedAt, DateTime? PaidAt, string Provider);
+
+public record PlanRevenueDto(string Key, string Name, int PaidOrders, long RevenueIdr);
+public record MonthRevenueDto(string Month, int PaidOrders, long RevenueIdr);
+public record RevenueReportDto(
+    long RevenueIdr, int PaidOrders, int PendingOrders, int FailedOrders, int ExpiredOrders, int ActiveSubscriptions,
+    IReadOnlyList<PlanRevenueDto> ByPlan, IReadOnlyList<MonthRevenueDto> ByMonth);

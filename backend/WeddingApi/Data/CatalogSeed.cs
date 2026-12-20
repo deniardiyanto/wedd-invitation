@@ -23,6 +23,10 @@ public static class CatalogSeed
         var order = await db.Themes.CountAsync();
         var tplOrder = await db.Templates.CountAsync();
 
+        // Template/tema yang butuh paket yang mengizinkan premium. Hanya berlaku untuk entri yang BARU dibuat seed (suntingan admin tidak ditimpa).
+        HashSet<string> premiumThemes = ["soga-gold", "gunungan-mono", "newsprint-pop", "riso-duo"];
+        HashSet<string> premiumTemplates = ["jawa", "zine"];
+
         var themes = new (string Key, string Name, string Desc, ThemeTokens Tokens)[]
         {
             ("classic-gold", "Klasik Emas", "Krem hangat dengan aksen mawar dan emas.",
@@ -50,7 +54,7 @@ public static class CatalogSeed
         {
             db.Themes.Add(new Theme
             {
-                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = order++,
+                Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = order++, IsPremium = premiumThemes.Contains(t.Key),
                 TokensJson = JsonSerializer.Serialize(t.Tokens, DesignRules.Json)
             });
         }
@@ -86,6 +90,7 @@ public static class CatalogSeed
             db.Templates.Add(new Template
             {
                 Key = t.Key, Name = t.Name, Description = t.Desc, SortOrder = tplOrder++, DefaultThemeKey = t.Theme,
+                IsPremium = premiumTemplates.Contains(t.Key),
                 Versions =
                 [
                     new TemplateVersion { Number = 1, ChangeNotes = "Versi awal.", DefinitionJson = JsonSerializer.Serialize(def, DesignRules.Json) }

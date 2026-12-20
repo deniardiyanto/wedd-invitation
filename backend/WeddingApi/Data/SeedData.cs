@@ -10,8 +10,35 @@ public static class SeedData
     public static async Task RunAsync(AppDbContext db, IConfiguration config, ILogger logger)
     {
         await CatalogSeed.RunAsync(db, logger);
+        await SeedPlansAsync(db, logger);
         await SeedSuperAdminAsync(db, config, logger);
         if (config.GetValue("Seed:SampleData", false)) await SeedDemoAsync(db, config, logger);
+    }
+
+    /// <summary>
+    /// Paket contoh (harga dan batas hanya contoh; Super Admin dapat mengubahnya di panel). Idempotent: hanya menambah kunci yang belum ada.
+    /// Paket "free" selalu ada karena menjadi paket bawaan semua tenant.
+    /// </summary>
+    private static async Task SeedPlansAsync(AppDbContext db, ILogger logger)
+    {
+        var have = (await db.Plans.Select(p => p.Key).ToListAsync()).ToHashSet();
+        (string Key, string Name, string Desc, long Price, int Days, int Inv, int Guests, int Photos, bool Premium)[] defaults =
+        [
+            ("free", "Gratis", "Untuk mencoba: tema dasar dan batas kecil.", 0, 0, 3, 100, 15, false),
+            ("basic", "Basic", "Lebih banyak tamu dan foto, tema dasar.", 99_000, 365, 5, 400, 40, false),
+            ("premium", "Premium", "Semua template premium dan batas besar.", 249_000, 365, 15, 1500, 120, true),
+        ];
+        var order = await db.Plans.CountAsync();
+        foreach (var d in defaults.Where(x => !have.Contains(x.Key)))
+        {
+            db.Plans.Add(new Plan
+            {
+                Key = d.Key, Name = d.Name, Description = d.Desc, PriceIdr = d.Price, DurationDays = d.Days,
+                MaxInvitations = d.Inv, MaxGuestsPerInvitation = d.Guests, MaxPhotosPerInvitation = d.Photos,
+                AllowPremiumTemplates = d.Premium, SortOrder = order++
+            });
+        }
+        if (db.ChangeTracker.HasChanges()) { await db.SaveChangesAsync(); logger.LogInformation("Paket bawaan diperiksa: yang belum ada ditambahkan."); }
     }
 
     private static async Task SeedSuperAdminAsync(AppDbContext db, IConfiguration config, ILogger logger)

@@ -7,6 +7,7 @@ import '../../styles/admin.css';
 import AdminShell from '../../components/admin/Shell.jsx';
 import AccountPage from '../app/AccountPage.jsx';
 import { TemplatesPage, ThemesPage } from './CatalogPages.jsx';
+import { OrdersPage, PlansPage, RevenuePage } from './BillingPages.jsx';
 import { ErrorBox, fmtDateTime, Loading, Notice, PageHeader, Pager, StatusBadge } from '../../components/admin/ui.jsx';
 
 const LINKS = [
@@ -14,6 +15,9 @@ const LINKS = [
   ['/platform/tenants', 'Customer'],
   ['/platform/templates', 'Template'],
   ['/platform/themes', 'Tema'],
+  ['/platform/plans', 'Paket'],
+  ['/platform/orders', 'Transaksi'],
+  ['/platform/revenue', 'Laporan'],
   ['/platform/audit', 'Log aktivitas'],
   ['/platform/account', 'Akun'],
 ];
@@ -144,6 +148,9 @@ export default function PlatformApp() {
           <Route path="tenants" element={<Tenants />} />
           <Route path="templates" element={<TemplatesPage />} />
           <Route path="themes" element={<ThemesPage />} />
+          <Route path="plans" element={<PlansPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="revenue" element={<RevenuePage />} />
           <Route path="audit" element={<Audit />} />
           <Route path="account" element={<AccountPage />} />
         </Route>

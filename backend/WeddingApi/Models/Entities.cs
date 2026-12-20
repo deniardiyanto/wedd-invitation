@@ -315,3 +315,75 @@ public class InvitationPublication : IInvitationOwned
     public DateTime PublishedAt { get; set; } = DateTime.UtcNow;
     public int? PublishedByUserId { get; set; }
 }
+
+// ===================== Fase 3a: paket, langganan, transaksi =====================
+
+public enum SubscriptionStatus { Active, Ended }
+public enum OrderStatus { Pending, Paid, Failed, Expired }
+
+/// <summary>Paket yang dijual. Batas di sini DIPERIKSA di backend pada setiap aksi terkait (bukan hanya di UI).</summary>
+public class Plan
+{
+    public int Id { get; set; }
+    /// <summary>Pengenal stabil. Paket "free" adalah paket bawaan semua tenant tanpa langganan aktif.</summary>
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    /// <summary>Harga dalam Rupiah (bilangan bulat). 0 = gratis.</summary>
+    public long PriceIdr { get; set; }
+    /// <summary>Lama langganan per pembelian. 0 = tanpa batas waktu (hanya masuk akal untuk paket gratis).</summary>
+    public int DurationDays { get; set; }
+    public int MaxInvitations { get; set; }
+    public int MaxGuestsPerInvitation { get; set; }
+    public int MaxPhotosPerInvitation { get; set; }
+    public bool AllowPremiumTemplates { get; set; }
+    public bool Active { get; set; } = true;
+    public int SortOrder { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Satu baris = satu periode langganan tenant. Paket efektif = langganan Active yang belum lewat EndsAt, selain itu "free".</summary>
+public class Subscription : ITenantOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int PlanId { get; set; }
+    public Plan? Plan { get; set; }
+    public SubscriptionStatus Status { get; set; } = SubscriptionStatus.Active;
+    public DateTime StartsAt { get; set; } = DateTime.UtcNow;
+    public DateTime? EndsAt { get; set; }
+    public int? OrderId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Pesanan/transaksi. Status HANYA berubah lewat notifikasi penyedia yang lolos verifikasi tanda tangan di backend.</summary>
+public class PaymentOrder : ITenantOwned
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string InvoiceNo { get; set; } = "";
+    public int PlanId { get; set; }
+    public Plan? Plan { get; set; }
+    /// <summary>Harga saat pesanan dibuat (perubahan harga paket tidak memengaruhi pesanan berjalan).</summary>
+    public long AmountIdr { get; set; }
+    public OrderStatus Status { get; set; } = OrderStatus.Pending;
+    public string Provider { get; set; } = "";
+    public string? ProviderRef { get; set; }
+    public string? PayUrl { get; set; }
+    public int? CreatedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? PaidAt { get; set; }
+}
+
+/// <summary>Catatan notifikasi yang sudah diproses: kunci unik (Provider, EventId) membuat webhook aman dikirim ulang.</summary>
+public class PaymentEvent
+{
+    public int Id { get; set; }
+    public string Provider { get; set; } = "";
+    public string EventId { get; set; } = "";
+    public int? OrderId { get; set; }
+    public string Result { get; set; } = "";
+    public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+}

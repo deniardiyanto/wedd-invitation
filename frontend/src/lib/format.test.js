@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatEventDate, dateParts, formatTimeRange, sanitizeGuestName, safeHttpUrl,
-  instagramUrl, countdownParts, googleCalendarUrl, waLink, waShare, fillTemplate, DEFAULT_WA_TEMPLATE,
+  instagramUrl, countdownParts, googleCalendarUrl, waLink, waShare, fillTemplate, DEFAULT_WA_TEMPLATE, formatIdr, formatDuration,
 } from './format.js';
 
 describe('format', () => {
@@ -67,5 +67,20 @@ describe('template pesan WhatsApp', () => {
     expect(DEFAULT_WA_TEMPLATE).toContain('{nama}');
     expect(DEFAULT_WA_TEMPLATE).toContain('{tautan}');
     expect(waShare('a b\nc')).toBe('https://wa.me/?text=a%20b%0Ac');
+  });
+});
+
+describe('rupiah dan durasi', () => {
+  it('memformat rupiah dengan titik ribuan', () => {
+    expect(formatIdr(99000)).toBe('Rp 99.000');
+    expect(formatIdr(1250000)).toBe('Rp 1.250.000');
+    expect(formatIdr(0)).toBe('Gratis');
+    expect(formatIdr('abc')).toBe('');
+  });
+  it('memformat lama langganan', () => {
+    expect(formatDuration(365)).toBe('1 tahun');
+    expect(formatDuration(30)).toBe('30 hari');
+    expect(formatDuration(90)).toBe('3 bulan');
+    expect(formatDuration(0)).toBe('tanpa batas waktu');
   });
 });
