@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatEventDate, dateParts, formatTimeRange, sanitizeGuestName, safeHttpUrl,
-  instagramUrl, countdownParts, googleCalendarUrl, waLink,
+  instagramUrl, countdownParts, googleCalendarUrl, waLink, waShare, fillTemplate, DEFAULT_WA_TEMPLATE,
 } from './format.js';
 
 describe('format', () => {
@@ -52,5 +52,20 @@ describe('format', () => {
   it('menormalkan nomor WhatsApp', () => {
     expect(waLink('0812-3456-7890')).toBe('https://wa.me/6281234567890');
     expect(waLink('')).toBe('');
+  });
+});
+
+describe('template pesan WhatsApp', () => {
+  it('mengisi placeholder dan membiarkan yang tidak dikenal', () => {
+    expect(fillTemplate('Halo {nama}, {tautan} {xyz}', { nama: 'Deni', tautan: 'http://a/b' })).toBe('Halo Deni, http://a/b {xyz}');
+  });
+  it('nilai kosong menjadi string kosong dan tidak error', () => {
+    expect(fillTemplate('Kelompok: {kelompok}.', { kelompok: null })).toBe('Kelompok: .');
+    expect(fillTemplate(undefined, {})).toBe('');
+  });
+  it('bawaan memuat nama dan tautan; waShare meng-encode teks', () => {
+    expect(DEFAULT_WA_TEMPLATE).toContain('{nama}');
+    expect(DEFAULT_WA_TEMPLATE).toContain('{tautan}');
+    expect(waShare('a b\nc')).toBe('https://wa.me/?text=a%20b%0Ac');
   });
 });

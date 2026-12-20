@@ -93,3 +93,27 @@ export function waLink(phone, text) {
 
 /** Inisial untuk monogram. */
 export const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
+
+/** Tautan WhatsApp tanpa nomor: pengguna memilih kontak sendiri di WhatsApp. */
+export const waShare = (text) => `https://wa.me/?text=${encodeURIComponent(text || '')}`;
+
+export const WA_PLACEHOLDERS = [
+  { key: 'nama', label: 'Nama tamu' },
+  { key: 'kelompok', label: 'Kelompok' },
+  { key: 'mempelai', label: 'Judul undangan' },
+  { key: 'tautan', label: 'Tautan personal' },
+];
+
+export const DEFAULT_WA_TEMPLATE = `Kepada Yth. {nama},
+
+Dengan penuh hormat, kami mengundang Anda ke acara pernikahan {mempelai}.
+
+Buka undangan digital kami di:
+{tautan}
+
+Merupakan kehormatan bagi kami bila Anda berkenan hadir. Terima kasih.`;
+
+/** Ganti {nama}, {tautan}, dst. Placeholder yang tidak dikenal dibiarkan apa adanya. */
+export function fillTemplate(template, vars) {
+  return String(template || '').replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] ?? '') : m));
+}

@@ -149,3 +149,9 @@ button.adm-choice { cursor: pointer; }
 .adm-section-fields input[type='text'], .adm-section-fields input:not([type]) { flex: 1 1 220px; min-height: 36px; }
 .theme-sample { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; text-align: center; margin: 12px 0; font-family: var(--sans); }
 .theme-sample .script { color: var(--rose-deep); font-size: 40px; margin: 4px 0; }
+
+/* Editor pesan WhatsApp */
+.wa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.wa-chips .adm-btn { font-family: ui-monospace, monospace; }
+.wa-preview { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #e7f6dc; border: 1px solid #c6e4b3; }
+.wa-preview pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 inherit; font-family: inherit; color: #1d2b17; }

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { admin } from '../../lib/api.js';
 import { useAsync } from '../../hooks/hooks.js';
-import { waLink } from '../../lib/format.js';
+import { DEFAULT_WA_TEMPLATE, fillTemplate, WA_PLACEHOLDERS, waLink, waShare } from '../../lib/format.js';
 import { ErrorBox, Field, Loading, Modal, Notice, PageHeader, Pager } from '../../components/admin/ui.jsx';
 import { useInvBase, useInvitation } from '../../lib/invitationCtx.js';
 
@@ -88,6 +88,63 @@ function BulkForm({ onClose, onSaved }) {
   );
 }
 
+
+/** Template pesan WhatsApp: disimpan di peramban ini, per undangan. */
+const tplKey = (id) => `wa-template:${id}`;
+const loadTpl = (id) => { try { return localStorage.getItem(tplKey(id)) || DEFAULT_WA_TEMPLATE; } catch { return DEFAULT_WA_TEMPLATE; } };
+const saveTpl = (id, text) => { try { if (text === DEFAULT_WA_TEMPLATE) localStorage.removeItem(tplKey(id)); else localStorage.setItem(tplKey(id), text); return true; } catch { return false; } };
+
+function MessageEditor({ invitation, initial, onClose, onSaved }) {
+  const [text, setText] = useState(initial);
+  const [warn, setWarn] = useState('');
+  const ref = useRef(null);
+  const sample = { nama: 'Deni Uty', kelompok: 'Teman', mempelai: invitation.title, tautan: `${window.location.origin}/i/${invitation.slug}?g=contoh123` };
+
+  const insert = (key) => {
+    const el = ref.current;
+    const tag = `{${key}}`;
+    if (!el) { setText((t) => t + tag); return; }
+    const a = el.selectionStart ?? text.length; const b = el.selectionEnd ?? text.length;
+    const next = text.slice(0, a) + tag + text.slice(b);
+    setText(next);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + tag.length, a + tag.length); });
+  };
+
+  const save = (e) => {
+    e.preventDefault();
+    if (!text.trim()) { setWarn('Pesan tidak boleh kosong.'); return; }
+    if (text.length > 1500) { setWarn('Pesan terlalu panjang (maks. 1500 karakter).'); return; }
+    if (!text.includes('{tautan}') && !window.confirm('Pesan belum memuat {tautan}, jadi tamu tidak menerima tautan undangan. Tetap simpan?')) return;
+    if (!saveTpl(invitation.id, text)) { setWarn('Peramban menolak menyimpan. Pesan hanya berlaku sampai halaman ditutup.'); }
+    onSaved(text);
+  };
+
+  return (
+    <Modal title="Teks pesan WhatsApp" onClose={onClose}>
+      <form className="adm-form" onSubmit={save} noValidate>
+        <Field label="Isi pesan" hint="Klik penanda di bawah untuk menyisipkannya di posisi kursor. Penanda diganti otomatis per tamu.">
+          <textarea ref={ref} rows={9} value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        <div className="wa-chips">
+          {WA_PLACEHOLDERS.map((p) => (
+            <button type="button" key={p.key} className="adm-btn sm" onClick={() => insert(p.key)} title={p.label}>{`{${p.key}}`}</button>
+          ))}
+        </div>
+        <div className="wa-preview" aria-live="polite">
+          <span className="adm-muted">Pratinjau (contoh: Deni Uty)</span>
+          <pre>{fillTemplate(text, sample)}</pre>
+        </div>
+        <Notice kind="error">{warn}</Notice>
+        <div className="adm-form-actions">
+          <button type="button" className="adm-btn ghost" onClick={() => setText(DEFAULT_WA_TEMPLATE)}>Kembalikan bawaan</button>
+          <button type="button" className="adm-btn" onClick={onClose}>Batal</button>
+          <button type="submit" className="adm-btn primary">Simpan</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function GuestsPage() {
   const { base, invitation } = useInvitation();
   const [search, setSearch] = useState('');
@@ -96,6 +153,8 @@ export default function GuestsPage() {
   const [editing, setEditing] = useState(null);
   const [bulk, setBulk] = useState(false);
   const [flash, setFlash] = useState('');
+  const [tpl, setTpl] = useState(() => loadTpl(invitation.id));
+  const [editMsg, setEditMsg] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => { setDebounced(search); setPage(1); }, 300); return () => clearTimeout(t); }, [search]);
 
@@ -117,7 +176,7 @@ export default function GuestsPage() {
     if (!window.confirm('Buat tautan baru? Tautan lama tidak akan berfungsi lagi.')) return;
     try { await admin.post(`${base}/guests/${g.id}/regenerate-link`); setFlash('Tautan baru dibuat.'); reload(); } catch (e) { window.alert(e.message); }
   };
-  const message = (g) => `Kepada Yth. ${g.name},\n\nDengan hormat, kami mengundang Anda ke acara pernikahan kami. Buka undangan digital kami di:\n${inviteLink(g.slug)}\n\nTerima kasih.`;
+  const message = (g) => fillTemplate(tpl, { nama: g.name, kelompok: g.group || '', mempelai: invitation.title, tautan: inviteLink(g.slug) });
 
   const status = (g) => (g.attending == null ? <span className="badge">Belum</span>
     : g.attending ? <span className="badge ok">Hadir ({g.guestCount})</span> : <span className="badge no">Tidak hadir</span>);
@@ -125,10 +184,11 @@ export default function GuestsPage() {
   return (
     <>
       <PageHeader title="Tamu & Tautan Undangan">
+        <button type="button" className="adm-btn" onClick={() => setEditMsg(true)}>Teks WhatsApp</button>
         <button type="button" className="adm-btn" onClick={() => setBulk(true)}>Tambah banyak</button>
         <button type="button" className="adm-btn primary" onClick={() => setEditing({})}>Tambah tamu</button>
       </PageHeader>
-      <p className="adm-muted">Setiap tamu punya tautan personal (<code>?g=…</code>) yang tidak bisa ditebak. Untuk tautan umum, gunakan <code>/i/{invitation.slug}?to=Nama+Tamu</code>.</p>
+      <p className="adm-muted">Setiap tamu punya tautan personal (<code>?g=…</code>) yang tidak bisa ditebak. Untuk tautan umum, gunakan <code>/i/{invitation.slug}?to=Nama+Tamu</code>. Atur teks yang dikirim lewat tombol <strong>Teks WhatsApp</strong>.</p>
       <Notice>{flash}</Notice>
       <input className="adm-search" type="search" placeholder="Cari nama atau kelompok…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cari tamu" />
 
@@ -148,9 +208,10 @@ export default function GuestsPage() {
                   <td data-label="Status">{status(g)}</td>
                   <td className="actions">
                     <button type="button" className="adm-btn sm" onClick={() => copy(g.slug)}>Salin tautan</button>
-                    {waLink(g.phone, message(g)) && (
-                      <a className="adm-btn sm" href={waLink(g.phone, message(g))} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                    )}
+                    <a className="adm-btn sm wa" href={waLink(g.phone, message(g)) || waShare(message(g))} target="_blank" rel="noopener noreferrer"
+                      title={g.phone ? 'Kirim ke nomor tamu' : 'Tamu tanpa nomor: pilih kontak di WhatsApp'}>
+                      {g.phone ? 'WhatsApp' : 'Bagikan ke WA'}
+                    </a>
                     <button type="button" className="adm-btn sm" onClick={() => setEditing(g)}>Ubah</button>
                     <button type="button" className="adm-btn sm ghost" onClick={() => regenerate(g)}>Tautan baru</button>
                     <button type="button" className="adm-btn sm danger" onClick={() => remove(g)}>Hapus</button>
@@ -164,6 +225,7 @@ export default function GuestsPage() {
       {data && <Pager page={page} pageSize={PAGE_SIZE} total={data.total} onPage={setPage} />}
 
       {editing && <GuestForm guest={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setFlash('Tersimpan.'); reload(); }} />}
+      {editMsg && <MessageEditor invitation={invitation} initial={tpl} onClose={() => setEditMsg(false)} onSaved={(t) => { setTpl(t); setEditMsg(false); setFlash('Teks pesan disimpan di peramban ini.'); }} />}
       {bulk && <BulkForm onClose={() => setBulk(false)} onSaved={() => { setBulk(false); setFlash('Tamu ditambahkan.'); reload(); }} />}
     </>
   );

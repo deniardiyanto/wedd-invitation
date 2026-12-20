@@ -33,17 +33,24 @@ export function PageHeader({ title, children }) {
 /** Modal memakai <dialog> bawaan: fokus terkunci dan Esc menutup, tanpa pustaka tambahan. */
 export function Modal({ title, onClose, children }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
-    return () => { if (d?.open) d.close(); };
+    if (!d) return undefined;
+    // Hanya penutupan oleh pengguna (Esc/klik latar) yang memanggil onClose. Penutupan saat
+    // unmount (termasuk StrictMode di dev) dilepas dulu, kalau tidak modal langsung hilang lagi.
+    const handle = () => { if (!d.open) closeRef.current?.(); }; // event 'close' basi dari penutupan sebelumnya diabaikan
+    d.addEventListener('close', handle);
+    if (!d.open) d.showModal();
+    return () => { d.removeEventListener('close', handle); if (d.open) d.close(); };
   }, []);
   return (
-    <dialog ref={ref} className="adm-modal" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="adm-modal" onClick={(e) => e.target === ref.current && closeRef.current?.()}>
       <div className="adm-modal-body">
         <div className="adm-modal-head">
           <h2>{title}</h2>
-          <button type="button" className="adm-btn sm ghost" onClick={onClose} aria-label="Tutup">&times;</button>
+          <button type="button" className="adm-btn sm ghost" onClick={() => closeRef.current?.()} aria-label="Tutup">&times;</button>
         </div>
         {children}
       </div>
